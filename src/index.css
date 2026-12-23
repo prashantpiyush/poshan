@@ -17,6 +17,8 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; color: var(--color-ink); background: var(--color-canvas); }
   body { min-height: 100dvh; overscroll-behavior-y: none; }
+  /* On phones only <main> scrolls. If the page itself did, Safari would resize its bars and the tab bar would jump. */
+  @media (max-width: 1023px) { html, body { height: 100%; min-height: 0; overflow: hidden; } }
   /* Behave like an app under the finger: visible press, no double-tap zoom, no text selection or link preview on controls. */
   button, a, label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   button, a, summary, nav { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -39,7 +41,11 @@ select.control { appearance: none; padding-right: 2.25rem; background: #fff url(
 input[type='date'].control { appearance: none; min-width: 0; }
 dialog.sheet { --gap: calc(env(safe-area-inset-top) + 1.75rem); max-width: none; max-height: none; margin: 0; padding: 0; border: 0; width: 100%; position: fixed; inset: auto 0; top: calc(var(--vt, 0px) + var(--gap)); height: calc(var(--vh, 100dvh) - var(--gap)); background: var(--color-canvas); color: inherit; border-radius: 1rem 1rem 0 0; overflow: hidden; outline: none; animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 dialog.sheet[open] { display: flex; flex-direction: column; }
-dialog.sheet[data-keyboard] { --gap: 0.75rem; }
+/* With the keyboard open there is little room: the buttons move to the end of the form, and the whole form scrolls. */
+dialog.sheet[data-keyboard] { --gap: calc(env(safe-area-inset-top) + 0.25rem); }
+[data-keyboard] > form { display: block; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 5rem 0 1rem; }
+[data-keyboard] .sheet-head { position: sticky; top: 0; z-index: 1; }
+[data-keyboard] .sheet-body { overflow: visible; }
 dialog.sheet.small { top: auto; bottom: 0; height: auto; max-height: 90dvh; }
 dialog.sheet::backdrop { background: rgb(15 30 22 / 0.4); }
 .sheet-head { touch-action: none; }

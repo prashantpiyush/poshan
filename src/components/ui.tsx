@@ -125,6 +125,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The tallest view seen at each width, which is the height without a keyboard. It has to be remembered, because some iPhones
+ * shrink the window together with the visual viewport, so comparing those two says nothing.
+ */
+const tallest = new Map<number, number>();
+const fullHeight = () => { const w = window.innerWidth, h = Math.max(tallest.get(w) ?? 0, window.innerHeight, window.visualViewport?.height ?? 0); tallest.set(w, h); return h; };
+if (typeof window !== 'undefined') { fullHeight(); window.addEventListener('resize', fullHeight); }
 /** The visual viewport shrinks when the iPhone keyboard opens; following it keeps the sheet and its buttons above the keyboard. */
 function followKeyboard(d: HTMLElement) {
   const v = window.visualViewport;
@@ -132,7 +139,7 @@ function followKeyboard(d: HTMLElement) {
   const fit = () => {
     if (v.scale > 1.01) return; // pinch zoom, not a keyboard
     d.style.setProperty('--vh', `${v.height}px`); d.style.setProperty('--vt', `${v.offsetTop}px`);
-    const keyboard = window.innerHeight - v.height > 120;
+    const keyboard = fullHeight() - v.height > 150 && !!document.activeElement?.matches('input, textarea, select');
     if (keyboard !== d.hasAttribute('data-keyboard')) d.toggleAttribute('data-keyboard', keyboard);
     if (keyboard && d.contains(document.activeElement)) document.activeElement!.scrollIntoView({ block: 'nearest' });
   };
@@ -167,7 +174,7 @@ export function Sheet({ title, onClose, onSubmit, footer, children, small, wide 
             {!small && <IconButton label="Close" onClick={onClose}><X size={22} /></IconButton>}
           </div>
         </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 md:p-5">{children}</div>
+        <div className="sheet-body min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 md:p-5">{children}</div>
         {footer && <div className="sheet-foot flex items-center gap-3 border-t border-line bg-white px-4 pt-3">{footer}</div>}
       </form>
     </dialog>

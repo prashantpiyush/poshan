@@ -79,6 +79,7 @@ It has to be a working application, not a mock-up: persistent data, real scannin
 - No "Discard changes?" question. Clicking outside a form, or closing it in any other way, discards it. Confirmations remain only for deleting saved data and replacing it.
 - Laptop cameras cannot focus on a close barcode. After about a second without a result, a second reader compares the picture with blurred digits. Bars alone gave wrong numbers in real use, so a number is accepted only if the digits printed under the bars agree. Otherwise it keeps looking, and never shows a doubtful number.
 - Values filed under the wrong heading can be moved to another basis with one tap, on the scanned product and in every nutrition form. The numbers stay as they are; nothing is converted.
+- New food on the Foods page first asks: by hand, barcode or nutrition label.
 - Publishing is started by hand, not by a push.
 - Back arrows return to the page the user came from. A finished scan is replaced in the history.
 - Label reading uses PaddleOCR models instead of Tesseract, which could not read a soft photo of red text on a dark pack however the picture was prepared. The cost is a larger one-time download.

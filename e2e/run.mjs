@@ -92,7 +92,7 @@ const closed = () => page.waitForFunction(() => !document.querySelector('dialog[
 const see = (loc, text) => loc.filter({ hasText: text }).first().waitFor({ timeout: 8000 });
 const preview = async (re) => { const p = dlg().getByTestId('preview'); await p.filter({ hasText: re }).waitFor({ timeout: 4000 }); };
 const day = (n) => page.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
-const newFood = async (o) => { await nav('Foods'); await btn('New food').click(); await fill('Food name', o.name); if (o.type) await pick('Food type', o.type); if (o.size) await fill('1 serving is', o.size); if (o.sizeUnit) await pick('Serving unit', o.sizeUnit); for (const [b, vals] of Object.entries(o.n)) { await btn(new RegExp(`^${b}`), dlg()).click(); for (const [k, v] of Object.entries(vals)) await fill(k, v); } if (o.pref) await pick('Preferred entry unit', o.pref); await btn('Save food', dlg()).click(); await closed(); };
+const newFood = async (o) => { await nav('Foods'); await btn('New food').click(); await btn('Enter by hand', dlg()).click(); await fill('Food name', o.name); if (o.type) await pick('Food type', o.type); if (o.size) await fill('1 serving is', o.size); if (o.sizeUnit) await pick('Serving unit', o.sizeUnit); for (const [b, vals] of Object.entries(o.n)) { await btn(new RegExp(`^${b}`), dlg()).click(); for (const [k, v] of Object.entries(vals)) await fill(k, v); } if (o.pref) await pick('Preferred entry unit', o.pref); await btn('Save food', dlg()).click(); await closed(); };
 const addFood = async (m, food, qty, unit) => { await nav('Diary'); await btn('Add Food', meal(m)).click(); await dlg().getByRole('searchbox').fill(food); await dlg().locator('li button').filter({ hasText: food }).first().click(); if (unit) await pick('Unit', unit); await fill('Quantity', qty); };
 const toDiary = async () => { await btn('Add to Diary', dlg()).click(); await closed(); };
 
@@ -133,7 +133,7 @@ async diary() {
   });
   await step('liquid: 150 ml of milk = 90 kcal', async () => { await newFood({ name: 'Milk', type: 'liquid', n: { 'Per 100 ml': { Calories: '60' } } }); await addFood('breakfast', 'Milk', '150'); assert.equal(await dlg().getByLabel('Unit', { exact: true }).inputValue(), 'ml'); await preview(/90 kcal/); await toDiary(); });
   await step('unconvertible unit explains what is missing', async () => { await addFood('snacks', 'Milk', '10', 'g'); await see(dlg(), 'Enter both the weight and the volume of a serving'); await page.keyboard.press('Escape'); await closed(); });
-  await step('new food form has no ingredients or allergens', async () => { await nav('Foods'); await btn('New food').click(); assert.equal(await dlg().getByText('Ingredients and allergens').count(), 0); await page.keyboard.press('Escape'); await closed(); await nav('Diary'); });
+  await step('new food form has no ingredients or allergens', async () => { await nav('Foods'); await btn('New food').click(); await btn('Enter by hand', dlg()).click(); assert.equal(await dlg().getByText('Ingredients and allergens').count(), 0); await page.keyboard.press('Escape'); await closed(); await nav('Diary'); });
   await step('clicking outside or pressing Escape discards a form without asking', async () => {
     const start = async () => { await btn('Quick Add', meal('dinner')).click(); await fill('Food name', 'Unsaved'); };
     await start(); await page.mouse.click(5, 5); await closed(); await start(); await page.keyboard.press('Escape'); await closed();
@@ -202,7 +202,7 @@ async products() {
     await see(dlg(), /highlighted/); await btn('Close', dlg()).click(); await closed();
   });
   await step('values can be moved to another basis without retyping, after a scan and in a form', async () => {
-    await page.goto(URL_ + '#/foods'); await btn('New food').click(); await fill('Food name', 'Test lassi'); await fill('Barcode', UNKNOWN); await btn('Per 100 ml', dlg()).click(); await fill('Calories', '75'); await btn('Save food', dlg()).click(); await closed();
+    await page.goto(URL_ + '#/foods'); await btn('New food').click(); await btn('Enter by hand', dlg()).click(); await fill('Food name', 'Test lassi'); await fill('Barcode', UNKNOWN); await btn('Per 100 ml', dlg()).click(); await fill('Calories', '75'); await btn('Save food', dlg()).click(); await closed();
     await page.goto(URL_ + '#/scan'); const code = page.getByLabel('Barcode number'); assert.equal(await code.getAttribute('inputmode'), 'numeric'); assert.equal(await code.getAttribute('pattern'), '[0-9]*'); await code.fill(UNKNOWN); await btn('Look up').click();
     const g = page.getByRole('group', { name: 'These values are' }), on = () => g.locator('[aria-pressed=true]').innerText(); await g.waitFor(); assert.equal(await on(), 'Per 100 ml'); await g.getByRole('button', { name: 'Per serving' }).click(); await see(page.locator('body'), 'Values are now per serving'); assert.equal(await on(), 'Per serving'); await shot('change-basis');
     await btn('Add to Diary').click(); await preview(/75 kcal/); await btn('Close', dlg()).click(); await closed();
@@ -283,13 +283,24 @@ async iphone() {
     const start = async () => { await btn('Quick Add', meal('lunch')).click(); await dlg().getByLabel(/^Food name/).fill('Unsaved'); await page.waitForTimeout(300); };
     await start(); await page.touchscreen.tap(190, 8); await closed();
     await start(); const b = await dlg().locator('h2').boundingBox(); await page.mouse.move(b.x + 40, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + 90, { steps: 4 }); await page.mouse.move(b.x + 40, b.y + 160); await page.mouse.up(); await closed();
-    await page.goto(`${URL_}#/foods`); await page.getByRole('button', { name: 'New food' }).waitFor(); await btn('New food').click(); await btn('Scan label', dlg()).click(); await page.waitForTimeout(300);
+    await page.goto(`${URL_}#/foods`); await page.getByRole('button', { name: 'New food' }).waitFor(); await btn('New food').click(); await btn('Enter by hand', dlg()).click(); await btn('Scan label', dlg()).click(); await page.waitForTimeout(300);
     await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1); await page.goBack(); await closed(); assert.match(page.url(), /foods$/); await page.goBack(); await page.locator('[data-meal]').first().waitFor();
   });
-  await step('the save button stays above the keyboard', async () => {
+  await step('with the keyboard open the form scrolls as a whole and the button is at its end', async () => {
     await page.evaluate(() => { const v = new EventTarget(); Object.assign(v, { height: innerHeight, offsetTop: 0, scale: 1 }); Object.defineProperty(window, 'visualViewport', { value: v, configurable: true }); });
-    await btn('Quick Add', meal('lunch')).click(); await page.evaluate(() => { visualViewport.height = innerHeight - 336; visualViewport.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(350);
-    const f = await btn('Add to Diary', dlg()).boundingBox(), limit = await page.evaluate(() => visualViewport.height); assert.ok(f.y + f.height <= limit, `button ends at ${f.y + f.height}, keyboard starts at ${limit}`); await shot('keyboard'); await btn('Close', dlg()).click(); await closed(); await page.reload();
+    await btn('Quick Add', meal('lunch')).click();
+    // As on recent iPhones, the window shrinks together with the visual viewport.
+    const limit = await page.evaluate(() => { const h = innerHeight - 336; Object.defineProperty(window, 'innerHeight', { value: h, configurable: true }); visualViewport.height = h; visualViewport.dispatchEvent(new Event('resize')); return h; }); await page.waitForTimeout(350); await shot('keyboard');
+    const bottom = async (l) => { const b = await l.boundingBox(); return b.y + b.height; }, add = btn('Add to Diary', dlg());
+    assert.ok(await bottom(dlg().getByLabel(/^Food name/)) <= limit, 'the field in use is visible'); assert.ok(await bottom(add) > limit, 'the button does not take up space');
+    await dlg().locator('form').evaluate((f) => f.scrollTo(0, f.scrollHeight)); assert.ok(await bottom(add) <= limit, 'the button can be reached by scrolling'); await shot('keyboard-end');
+    await page.evaluate(() => { visualViewport.height += 336; visualViewport.dispatchEvent(new Event('resize')); }); assert.equal(await page.locator('dialog[data-keyboard]').count(), 0); await btn('Close', dlg()).click(); await closed(); await page.reload();
+  });
+  await step('the tab bar stays still while the content scrolls', async () => {
+    await page.goto(`${URL_}#/settings`); const bar = page.getByRole('navigation', { name: 'Main' }).last(), before = await bar.boundingBox(); await page.getByText('Daily goals').first().waitFor();
+    await page.locator('main').evaluate((m) => m.scrollTo(0, 500)); await page.evaluate(() => scrollTo(0, 500)); await page.waitForTimeout(150);
+    assert.ok(await page.locator('main').evaluate((m) => m.scrollTop) > 300); assert.equal(await page.evaluate(() => scrollY), 0); assert.deepEqual(await bar.boundingBox(), before);
+    await page.locator('main').evaluate((m) => m.scrollTo(0, m.scrollHeight)); await shot('settings-end'); await page.goto(`${URL_}#/foods`); await btn('New food').click(); for (const n of ['Enter by hand', 'Scan barcode', 'Scan nutrition label']) await btn(n, dlg()).waitFor(); await shot('new-food'); await page.keyboard.press('Escape'); await closed(); await page.goto(`${URL_}#/diary`);
   });
   await step('Back returns to the page you came from, with the arrow and with the browser', async () => {
     const at = (re) => page.waitForFunction((x) => new RegExp(x).test(location.hash), re), arrow = () => btn('Back').click(), tab = (n) => page.getByRole('navigation', { name: 'Main' }).last().getByRole('link', { name: n }).click();

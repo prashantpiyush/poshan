@@ -90,7 +90,8 @@ To try session mode, put `?storage=session` before the `#` in the address.
 - Read data with `useLive(fn, deps)`. It refreshes when data changes, in any tab, and when the storage mode switches.
 - Forms open as sheets: `useUI().open((close) => <MySheet close={close} />)`. They are native `<dialog>` elements that slide up on phones and are centred on larger screens. Closing one in any way (outside click, Escape, pull down, back gesture, Close) discards what was typed, without asking. Do not add a confirmation.
 - `src/lib/sheets.ts` keeps one extra history entry while a sheet is open, so Back closes the sheet and not the page. Change pages with `go()`, which knows about that entry, and use `goBack(fallback)` for back arrows.
-- Sheets follow `visualViewport`, so their buttons stay above the iPhone keyboard.
+- Sheets follow `visualViewport`. With the iPhone keyboard open, the buttons move to the end of the form and the whole form scrolls, because pinned buttons left too little room.
+- On phones only `<main>` scrolls, never the page, so the tab bar stays still. Scroll `main`, not `window`.
 - Form fields hold text, and `''` means unknown. Convert with `toForm` and `fromForm`; parse with `parseNum`, which also accepts `1/2` and `1,5`.
 - Colours and shared styles are in `src/index.css`. Inputs stay at 16px or larger, or iOS zooms in on focus.
 - The desktop layout starts at Tailwind's `lg`: sidebar instead of bottom navigation, and a summary column on the diary.

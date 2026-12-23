@@ -20,7 +20,7 @@ export function Logo({ size = 32 }: { size?: number }) {
 
 export function App() {
   const { page, params } = useRoute(), tab = page === 'backup' ? 'settings' : page === 'scan' ? '' : page;
-  useEffect(() => { scrollTo(0, 0); }, [page]);
+  useEffect(() => { scrollTo(0, 0); document.querySelector('main')?.scrollTo(0, 0); }, [page]);
   const view = page === 'foods' ? <Foods /> : page === 'recipes' ? <Recipes /> : page === 'trends' ? <Trends /> : page === 'settings' ? <Settings /> : page === 'backup' ? <Backup /> : page === 'scan' ? <Scan params={params} /> : <Diary params={params} />;
   return (
     <UIProvider>
@@ -30,7 +30,7 @@ export function App() {
         <a href="#/scan" className="mt-6 flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-leaf text-[15px] font-medium text-white hover:bg-leaf-dark"><ScanBarcode size={20} />Scan barcode</a>
         <p className="mt-auto px-2 text-xs text-muted">Private: your data stays in this browser.</p>
       </aside>
-      <main className="pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:ml-56 lg:pr-8 lg:pl-8 lg:pt-6 lg:pb-10">
+      <main className="max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:overscroll-contain pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] pb-24 lg:ml-56 lg:pr-8 lg:pl-8 lg:pt-6 lg:pb-10">
         <SessionBanner />
         <Boundary key={page}><Suspense fallback={<p className="p-8 text-center text-muted">Loading…</p>}>{view}</Suspense></Boundary>
       </main>

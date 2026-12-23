@@ -25,18 +25,20 @@ export function Foods() {
       </div>
     </Sheet>
   ));
-  const chooseScan = () => ui.open((c) => (
-    <Sheet small title="What do you want to scan?" onClose={c}>
+  const choose = (title: string, byHand: boolean) => ui.open((c) => (
+    <Sheet small title={title} onClose={c}>
       <div className="grid gap-3">
-        <Button className="min-h-14 justify-start" onClick={() => { c(); go('scan'); }}><ScanBarcode size={22} className="text-leaf" />Barcode</Button>
-        <Button className="min-h-14 justify-start" onClick={() => { c(); ui.open((c2) => <LabelScanner close={c2} onUse={saveLabel} />); }}><ScanText size={22} className="text-leaf" />Nutrition label</Button>
+        {byHand && <Button className="min-h-14 justify-start" onClick={() => { c(); create(); }}><Pencil size={22} className="text-leaf" />Enter by hand</Button>}
+        <Button className="min-h-14 justify-start" onClick={() => { c(); go('scan'); }}><ScanBarcode size={22} className="text-leaf" />{byHand ? 'Scan barcode' : 'Barcode'}</Button>
+        <Button className="min-h-14 justify-start" onClick={() => { c(); ui.open((c2) => <LabelScanner close={c2} onUse={saveLabel} />); }}><ScanText size={22} className="text-leaf" />{byHand ? 'Scan nutrition label' : 'Nutrition label'}</Button>
       </div>
     </Sheet>
   ));
+  const chooseScan = () => choose('What do you want to scan?', false);
   return (
     <div className="mx-auto max-w-6xl">
       <button type="button" aria-label="Scan" onClick={chooseScan} className={FAB}><ScanLine size={26} /></button>
-      <PageHead title="Foods"><Button className="max-lg:hidden" onClick={chooseScan}><ScanLine size={18} />Scan</Button><Button variant="primary" onClick={() => create()}><Plus size={18} />New food</Button></PageHead>
+      <PageHead title="Foods"><Button className="max-lg:hidden" onClick={chooseScan}><ScanLine size={18} />Scan</Button><Button variant="primary" onClick={() => choose('Add a new food', true)}><Plus size={18} />New food</Button></PageHead>
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
         <SearchBox value={q} onChange={setQ} placeholder="Search name, brand or barcode" />
         <select aria-label="Category" className="control" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
