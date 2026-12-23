@@ -40,7 +40,7 @@ export interface Serving {
   pieceName?: string;
 }
 
-export type NutritionSource = 'user' | 'label' | 'openfoodfacts' | 'usda';
+export type NutritionSource = 'user' | 'label' | 'openfoodfacts' | 'usda' | 'estimate';
 export interface SourceData {
   provider: 'openfoodfacts';
   fetchedAt: string;

@@ -1,10 +1,13 @@
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { addEntry, deleteEntry, restoreEntry, updateEntry, type EntryInput, type FoodInput } from '../db/repo';
+import { addEntry, deleteEntry, getEntry, getFood, restoreEntry, updateEntry, type EntryInput, type FoodInput } from '../db/repo';
 import { amountRatio, calculate, cleanNutrients, type CalcResult } from '../lib/nutrition';
-import { fmt, fmtU, numStr, parseNum, servingLabel } from '../lib/format';
+import { COMMON_FOODS, toEdit } from '../lib/commonFoods';
+import { fmt, fmtAbout, fmtU, numStr, parseNum, servingLabel } from '../lib/format';
 import { BASES, BASIS_LABEL, MEALS, MEAL_LABEL, NUTRIENT_KEYS, type Basis, type DiaryEntry, type FoodWithNutrition, type Meal, type MeasurementType, type NutrientKey, type Nutrients, type Profiles, type RecipeWithIngredients, type Serving, type Unit } from '../lib/types';
 import { recipeNutrition } from '../lib/nutrition';
 import { Button, Check, errorText, Field, Note, NumField, Segmented, SelectField, Sheet, useUI } from './ui';
+import { FoodEditor } from './FoodEditor';
 import { fromForm, Fold, MeasurementField, NutrientInputs, nutrientText, ProfileFields, readNutrientText, ServingFields, toForm, unitOptions, type NutrientText } from './NutritionFields';
 
 /** All four meals in view. It starts on the meal the user came from, or the usual one for the time of day. */
@@ -75,14 +78,31 @@ export interface Loggable {
   measurementType: MeasurementType; preferredUnit: Unit; serving: Serving; profiles: Profiles; incomplete?: NutrientKey[];
 }
 export const foodLoggable = (f: FoodWithNutrition): Loggable => ({ source: 'food', foodId: f.id, name: f.name, brand: f.brand, measurementType: f.measurementType, preferredUnit: f.preferredUnit, serving: f.serving, profiles: f.nutrition });
+/** A new food under another name, with the values of a similar one. */
+const asFood = (name: string, f: FoodWithNutrition): FoodInput => ({ name, category: f.category, measurementType: f.measurementType, preferredUnit: f.preferredUnit, serving: f.serving, nutrition: f.nutrition, nutritionSource: 'estimate', verified: false });
+export function similarLoggable(name: string, f: FoodWithNutrition): Loggable { const { foodId: _, brand: _b, ...rest } = foodLoggable(f); return { ...rest, name }; }
 export function recipeLoggable(r: RecipeWithIngredients): Loggable {
   const n = recipeNutrition(r, r.ingredients);
   return { source: 'recipe', recipeId: r.id, name: r.name, measurementType: 'solid', preferredUnit: n.per100g ? r.preferredUnit : 'serving', serving: n.serving, profiles: n.profiles, incomplete: n.incomplete };
 }
 const startQty = (u: Unit, s: Serving) => (u === 'g' ? numStr(s.weightG ?? 100) : u === 'ml' ? numStr(s.volumeMl ?? 100) : u === 'piece' ? '1' : '1');
 
-export function LogSheet({ item, date: d0, meal: m0, close, onDone }: { item: Loggable; date: string; meal: Meal; close: () => void; onDone?: (date: string) => void }) {
-  const { toast } = useUI();
+const entryFor = ({ preferredUnit: _, ...ref }: Loggable, date: string, meal: Meal, quantity: number, unit: Unit, serving: Serving, calc: CalcResult): EntryInput =>
+  ({ ...ref, date, meal, quantity, unit, serving, basisUsed: calc.ok ? calc.basis : null, consumed: calc.ok ? calc.nutrients : {} });
+
+/** Logs the usual amount without a form. Anything that cannot be calculated that way goes to the form instead. */
+export async function logNow(ui: ReturnType<typeof useUI>, item: Loggable, date: string, meal: Meal, about = false) {
+  const unit = item.preferredUnit, quantity = parseNum(startQty(unit, item.serving)) ?? NaN, calc = calculate(item.profiles, item.serving, quantity, unit);
+  if (!calc.ok) return ui.open((c) => <LogSheet item={item} date={date} meal={meal} close={c} />);
+  try {
+    const id = await addEntry(entryFor(item, date, meal, quantity, unit, item.serving, calc)), kcal = calc.nutrients.calories;
+    ui.toast(`${item.name} added${kcal === undefined ? '' : ` · ${about ? fmtAbout(kcal) : fmtU(kcal, 'calories')}`}`, { label: 'Change', run: async () => { const entry = await getEntry(id); if (entry) ui.open((c) => <EditEntry entry={entry} close={c} />); } });
+  } catch (e) { ui.toast(errorText(e)); }
+}
+
+/** `like`: the name typed is not in the list, and the values come from this similar food. */
+export function LogSheet({ item, like, date: d0, meal: m0, close, onDone }: { item: Loggable; like?: FoodWithNutrition; date: string; meal: Meal; close: () => void; onDone?: (date: string) => void }) {
+  const ui = useUI(), { toast } = ui, [remember, setRemember] = useState(true);
   const [unit, setUnit] = useState(item.preferredUnit), [qty, setQty] = useState(startQty(item.preferredUnit, item.serving));
   const [date, setDate] = useState(d0), [meal, setMeal] = useState(m0), [form, setForm] = useState(() => toForm(item.measurementType, item.serving, item.profiles));
   const [askServing, setAskServing] = useState(false), [error, setError] = useState<string>(), [busy, setBusy] = useState(false);
@@ -97,15 +117,21 @@ export function LogSheet({ item, date: d0, meal: m0, close, onDone }: { item: Lo
     if (askServing && read.error) return setError(read.error);
     if (!date) return setError('Choose a date.');
     setBusy(true);
-    const { preferredUnit: _, ...ref } = item;
     try {
-      await addEntry({ ...ref, date, meal, quantity, unit, serving, basisUsed: calc.ok ? calc.basis : null, consumed: calc.ok ? calc.nutrients : {} });
-      close(); toast(`Added to ${MEAL_LABEL[meal]}`); onDone?.(date);
+      await addEntry(entryFor(item, date, meal, quantity, unit, serving, calc), like && remember ? asFood(item.name, like) : undefined);
+      close(); toast(like && remember ? `Added to ${MEAL_LABEL[meal]} and remembered` : `Added to ${MEAL_LABEL[meal]}`); onDone?.(date);
     } catch (e) { setError(errorText(e)); setBusy(false); }
+  };
+  /** Changes the food itself, then carries on logging it with the new values. */
+  const editFood = async () => {
+    const food = like ? { ...asFood(item.name, like), nutritionSource: 'user' as const, verified: true } : item.foodId ? (await getFood(item.foodId)) ?? COMMON_FOODS.find((f) => f.id === item.foodId) : undefined;
+    if (!food) return toast('This food is no longer in your list');
+    ui.open((c) => <FoodEditor food={'id' in food ? toEdit(food) : food} close={c} onSaved={async (id) => { const saved = await getFood(id); close(); if (saved) ui.open((c2) => <LogSheet item={foodLoggable(saved)} date={date} meal={meal} close={c2} onDone={onDone} />); }} />);
   };
   return (
     <Sheet title={item.name} onClose={close} onSubmit={submit} footer={<><Preview r={calc} /><Button type="submit" variant="primary" disabled={busy}>Add to Diary</Button></>}>
       <p className="text-sm text-muted">{[item.brand, item.source === 'recipe' ? 'Recipe' : undefined, servingLabel(item.serving) && `1 serving = ${servingLabel(item.serving)}`].filter(Boolean).join(' · ') || 'No serving size set'}</p>
+      {like && <Note>Using the values of {like.name} as an estimate.</Note>}
       <MealPicker value={meal} onChange={setMeal} />
       <div className="grid grid-cols-2 gap-3">
         <NumField label="Quantity" required autoFocus value={qty} onFocus={(e) => e.target.select()} onChange={(v) => { setQty(v); setError(undefined); }} />
@@ -114,9 +140,11 @@ export function LogSheet({ item, date: d0, meal: m0, close, onDone }: { item: Lo
       </div>
       {!calc.ok && calc.missing === 'nutrition' && <Note tone="warn">This food has no nutrition values. It will be logged without calories.</Note>}
       {stuck && <Note tone="warn">{calc.reason}</Note>}
+      {like && <Check checked={remember} onChange={setRemember}>Remember this dish</Check>}
       {askServing && <Fold open title="Serving size for this entry"><ServingFields form={form} setForm={setForm} /></Fold>}
       {calc.ok && <NutrientList n={calc.nutrients} />}
       {calc.ok && <p className="text-[13px] text-muted">Calculated from {BASIS_LABEL[calc.basis].toLowerCase()} values.{!!item.incomplete?.length && ' Some ingredients have no data for a few nutrients, so those totals may be low.'}</p>}
+      {item.source === 'food' && <Button className="w-full" onClick={editFood}><Pencil size={16} />Edit usual values</Button>}
       {error && <Note tone="error">{error}</Note>}
     </Sheet>
   );

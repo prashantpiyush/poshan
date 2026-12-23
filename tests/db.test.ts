@@ -62,6 +62,12 @@ describe('backup', () => {
     for (const k of ['foods', 'diaryEntries', 'recipes', 'recipeIngredients'] as const) expect(again[k]).toEqual(orig[k]);
     expect(again.settings.goals).toEqual({ calories: 1800 });
   });
+  it('keeps remembered and edited dishes apart, and does not carry built-in ones', async () => {
+    const kept = await repo.saveFood({ ...food('Schezwan noodles'), nutritionSource: 'estimate', verified: false }), mine = await repo.saveFood(food('Irani chai'), 'common:irani-chai');
+    const { data } = parsed((await createBackup('full')).json); expect(data.foods).toHaveLength(2);
+    await fresh(); await restoreBackup(data);
+    expect(await repo.getFood(kept)).toMatchObject({ nutritionSource: 'estimate', verified: false }); expect(await repo.getFood(mine)).toMatchObject({ id: 'common:irani-chai', nutritionSource: 'user' });
+  });
   it('merge keeps local edits by default and reports conflicts', async () => {
     const data = parsed(await seed()).data, f = data.foods[0];
     await repo.saveFood({ ...food('Mine') }, f.id);

@@ -31,7 +31,8 @@ Keep `src/lib` free of React and database imports. That is what makes it cheap t
 | `src/lib/format.ts` | Number parsing and display. Rounding happens only here |
 | `src/lib/date.ts` | Calendar days as `YYYY-MM-DD` strings in local time; week and range helpers |
 | `src/lib/barcode.ts` | Check digits, UPC-E expansion, one canonical barcode form |
-| `src/lib/commonFoods.ts` | Built-in fruits and dry fruits, from `src/data/commonFoods.json` (made by `scripts/make-common-foods.mjs`) |
+| `src/lib/commonFoods.ts` | Built-in dishes, fruits and dry fruits, from `src/data/commonDishes.json` and `commonFoods.json` (made by `scripts/make-common-dishes.mjs` and `make-common-foods.mjs`; do not edit the JSON by hand) |
+| `src/lib/search.ts` | Matching and ordering food names, and finding similar dishes |
 | `src/lib/off.ts` | Open Food Facts request and field mapping |
 | `src/lib/softBarcode.ts` | Reads barcodes too blurred for the normal reader, as with laptop cameras |
 | `src/lib/labelReader.ts`, `labelReader.worker.ts` | Finds and reads the text of a label photo, on the device |
@@ -68,7 +69,7 @@ IDs are UUIDs and every record has timestamps. In code, a food is normally handl
 
 1. **Missing is not zero.** An unknown nutrient is an absent key, never `0`. Sums report which nutrients are incomplete, and the interface shows `–` or `*`.
 2. **The three nutrition profiles are independent.** Store only what was entered or imported. Never write a calculated profile over, or into, a stored one.
-3. **Never assume 1 ml weighs 1 g**, and never invent a serving size. If a conversion is impossible, `calculate` returns a reason to show the user.
+3. **Never assume 1 ml weighs 1 g**, and never invent a serving size. The built-in dishes are the one exception: their usual portions are typical sizes, shown as estimates. If a conversion is impossible, `calculate` returns a reason to show the user.
 4. **Diary entries are snapshots.** Editing or deleting a food or recipe must not change them. Editing an entry must not change the food.
 5. **All nutrition maths goes through `src/lib/nutrition.ts`.** Do not multiply nutrients anywhere else.
 6. **All writes go through `write()`** in `src/db/storage.ts`, and each callback is a single transaction, because `write()` may run it again.

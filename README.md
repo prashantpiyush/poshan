@@ -53,6 +53,6 @@ Add `?storage=session` before the `#` in the address to try session-only mode.
 
 ## License
 
-MIT, see `LICENSE`. Product data fetched while scanning comes from Open Food Facts and is under its own license (ODbL). Fruit and dry-fruit values come from USDA FoodData Central (public domain).
+MIT, see `LICENSE`. Product data fetched while scanning comes from Open Food Facts and is under its own license (ODbL). Values of the built-in dishes, fruits and nuts come from [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain, CC0). Dishes are estimates for a typical portion; those USDA does not cover are added up from a typical recipe.
 
 Label reading uses the PP-OCRv4 models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache License 2.0) and ONNX Runtime (MIT).

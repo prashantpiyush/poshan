@@ -1,7 +1,7 @@
 import { Pencil, Plus, ScanBarcode, ScanLine, ScanText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { deleteFood, listFoods, saveFood } from '../db/repo';
-import { commonBeside, isCommon } from '../lib/commonFoods';
+import { commonBeside, isBuiltIn, isCommon, toEdit } from '../lib/commonFoods';
 import { today } from '../lib/date';
 import { fmt, servingLabel, unitLabel } from '../lib/format';
 import { mealNow } from '../lib/meal';
@@ -61,7 +61,7 @@ export function Foods() {
       </div>
       {foods && !shown.length && (!shownCommon.length || (!foods.length && !q && !cat)) && <div className="card"><Empty title={foods.length || q || cat ? 'No foods match' : 'Your food database is empty'}>{foods.length || q || cat ? 'Try another name, or clear the category.' : 'Save foods you eat often, or scan a packet. You can also log anything with Quick Add without saving it here.'}</Empty></div>}
       {list(shown)}
-      {!!shownCommon.length && <><h2 className="mt-6 mb-3 text-lg font-semibold">Common fruits and dry fruits</h2>{list(shownCommon)}</>}
+      {!!shownCommon.length && <><h2 className="mt-6 mb-3 text-lg font-semibold">Common dishes, fruits and nuts</h2>{list(shownCommon)}</>}
     </div>
   );
 }
@@ -80,16 +80,16 @@ export function ProfileTable({ food }: { food: Pick<FoodWithNutrition, 'nutritio
     </table></div>
   );
 }
-export const SOURCE_LABEL = { user: 'Entered by you', label: 'Nutrition label', openfoodfacts: 'Open Food Facts', usda: 'USDA FoodData Central (average values)' };
+export const SOURCE_LABEL = { user: 'Entered by you', label: 'Nutrition label', openfoodfacts: 'Open Food Facts', usda: 'USDA FoodData Central (average values)', estimate: 'Estimate for a typical portion' };
 export function FoodFacts({ food }: { food: Omit<FoodWithNutrition, 'id' | 'createdAt' | 'updatedAt'> }) {
-  const rows: [string, string | undefined][] = [['Barcode', food.barcode], ['Pack size', food.productQuantity], ['Serving', servingLabel(food.serving)], ['Logged in', unitLabel(food.preferredUnit, food.serving)], ['Source', food.nutritionSource === 'usda' ? SOURCE_LABEL.usda : `${SOURCE_LABEL[food.nutritionSource]} · ${food.verified ? 'checked by you' : 'not checked yet'}`], ['Ingredients', food.ingredients], ['Allergens', food.allergens]];
+  const rows: [string, string | undefined][] = [['Barcode', food.barcode], ['Pack size', food.productQuantity], ['Serving', servingLabel(food.serving)], ['Logged in', unitLabel(food.preferredUnit, food.serving)], ['Source', food.nutritionSource === 'usda' || food.nutritionSource === 'estimate' ? SOURCE_LABEL[food.nutritionSource] : `${SOURCE_LABEL[food.nutritionSource]} · ${food.verified ? 'checked by you' : 'not checked yet'}`], ['Ingredients', food.ingredients], ['Allergens', food.allergens]];
   return <dl className="space-y-2 text-sm">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}</dl>;
 }
 function FoodDetail({ food, close }: { food: FoodWithNutrition; close: () => void }) {
-  const ui = useUI(), builtIn = food.nutritionSource === 'usda', replaced = !builtIn && isCommon(food.id);
+  const ui = useUI(), builtIn = isBuiltIn(food), replaced = !builtIn && isCommon(food.id);
   const remove = async () => { if (await ui.confirm({ title: `Delete ${food.name}?`, body: `${replaced ? 'Your version will be removed and the built-in values come back.' : 'It will be removed from your food database.'} Diary entries and recipes that used it are kept.`, confirm: 'Delete food', danger: true })) { try { await deleteFood(food.id); close(); ui.toast('Food deleted'); } catch (e) { ui.toast(errorText(e)); } } };
   return (
-    <Sheet title={food.name} onClose={close} footer={<>{!builtIn && <Button className="text-danger" onClick={remove}>Delete</Button>}<Button onClick={() => { close(); ui.open((c) => <FoodEditor food={builtIn ? { ...food, nutritionSource: 'user' } : food} close={c} />); }}><Pencil size={16} />Edit</Button><Button variant="primary" className="flex-1" onClick={() => { close(); ui.open((c) => <LogSheet item={foodLoggable(food)} date={today()} meal={mealNow()} close={c} />); }}>Add to Diary</Button></>}>
+    <Sheet title={food.name} onClose={close} footer={<>{!builtIn && <Button className="text-danger" onClick={remove}>Delete</Button>}<Button onClick={() => { close(); ui.open((c) => <FoodEditor food={toEdit(food)} close={c} />); }}><Pencil size={16} />Edit</Button><Button variant="primary" className="flex-1" onClick={() => { close(); ui.open((c) => <LogSheet item={foodLoggable(food)} date={today()} meal={mealNow()} close={c} />); }}>Add to Diary</Button></>}>
       <div className="flex items-center gap-4"><Thumb food={food} big /><div><p className="font-semibold">{food.name}</p><p className="text-sm text-muted">{[food.brand, food.category].filter(Boolean).join(' · ')}</p></div></div>
       <ProfileTable food={food} /><FoodFacts food={food} />
     </Sheet>

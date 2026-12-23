@@ -7,6 +7,8 @@ export function fmt(n: number | undefined, key: NutrientKey = 'protein'): string
   return n.toLocaleString('en-IN', { maximumFractionDigits: whole ? 0 : 1 });
 }
 export const fmtU = (n: number | undefined, key: NutrientKey) => (n === undefined ? '–' : `${fmt(n, key)} ${NUTRIENTS[key].unit}`);
+/** For estimates, which are not exact to the last kcal: to the nearest 10, or 5 for small amounts. */
+export const fmtAbout = (kcal: number | undefined) => { if (kcal === undefined) return '–'; const step = kcal >= 100 ? 10 : kcal >= 10 ? 5 : 1; return `about ${fmt(Math.round(kcal / step) * step, 'calories')} kcal`; };
 export const fmtQty = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 const plural = (w: string, n: number) => (n === 1 || /s$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? `${w.slice(0, -1)}ies` : /(ch|sh|x)$/i.test(w) ? `${w}es` : `${w}s`);

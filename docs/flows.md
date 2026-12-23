@@ -30,6 +30,7 @@ flowchart TD
   M --> A[Add Food: search foods and recipes]
   M --> S[Scan barcode]
   A --> L[LogSheet: quantity, unit, meal, date]
+  A -- "+" logs the usual amount --> E
   S --> P[Product page] --> L
   Q --> E[addEntry]
   L --> E
@@ -41,6 +42,10 @@ flowchart TD
 **Quick Add** (`QuickAdd`) needs only a name and a quantity, and creates no food record unless the checkbox is ticked. The basis tab and the unit always move together (per 100 g with g, per 100 ml with ml, per serving with servings or pieces), so there is no serving size section. Only the active tab is used for the calculation. If it is empty while another tab has values, the form says so instead of logging nothing.
 
 **LogSheet** logs a saved food, a recipe or a scanned product, starting with its preferred unit. If the unit cannot be converted, it explains why and asks for the serving size for that entry only.
+
+**Add Food** searches saved foods, recipes and the built-in foods as you type: recently logged first, then the user's own, then the built-in ones, each with names that start with the text on top. The + (`logNow`) logs the usual amount without a form. If nothing matches, `similar` offers the closest foods; picking one opens LogSheet with the typed name and that food's values, and saves it as a new food unless "Remember this dish" is unticked. If nothing is close, Quick Add takes over the name.
+
+**Edit usual values** in LogSheet edits the food (a built-in one becomes the user's own version under the same ID), then returns to logging with the new values.
 
 If Quick Add also saves the food, `addEntry` writes both in one transaction.
 

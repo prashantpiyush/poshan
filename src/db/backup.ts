@@ -98,7 +98,7 @@ export function parseBackup(text: string): ParseResult {
   const foods = take<FoodWithNutrition>('foods', 'food', (o) => !isStr(o.name) ? 'no name' : ({
     ...texts(o, ['id', 'name', 'brand', 'barcode', 'category', 'productQuantity', 'ingredients', 'allergens']), ...stamps(o), serving: servingOf(o.serving), nutrition: profiles(o.nutrition),
     ...(isObj(o.sourceData) && { sourceData: o.sourceData }), measurementType: measure(o.measurementType), preferredUnit: one(UNITS, o.preferredUnit) ? o.preferredUnit : 'g',
-    verified: o.verified === true, nutritionSource: one(['user', 'label', 'openfoodfacts', 'usda'] as const, o.nutritionSource) ? o.nutritionSource : 'user',
+    verified: o.verified === true, nutritionSource: one(['user', 'label', 'openfoodfacts', 'usda', 'estimate'] as const, o.nutritionSource) ? o.nutritionSource : 'user',
     // Never let a backup file point the app at an arbitrary server.
     imageUrl: isStr(o.imageUrl) && /^https:\/\/([\w-]+\.)*openfoodfacts\.org\//.test(o.imageUrl) ? o.imageUrl : undefined,
   } as unknown as FoodWithNutrition));

@@ -159,6 +159,23 @@ async recipes() {
     await nav('Recipes'); await btn('New recipe').click(); await fill('Recipe name', 'Biscuit pudding'); await btn('Add ingredient', dlg()).click(); await dlg().locator('li button').filter({ hasText: 'Marie' }).click(); await dlg().getByLabel('Marie biscuit unit').selectOption('g'); await dlg().getByLabel('Marie biscuit quantity').fill('200'); await fill('Total cooked weight', '480');
     await see(page.getByTestId('per100-calories'), '200'); await shot('recipe-desktop'); await btn('Save recipe', dlg()).click(); await closed(); await see(page.locator('main'), '1 ingredient');
   });
+  await step('a built-in dish can be an ingredient, and picking one never logs it', async () => {
+    await nav('Recipes'); await btn('New recipe').click(); await fill('Recipe name', 'Thali'); await btn('Add ingredient', dlg()).click(); await dlg().getByRole('searchbox').fill('dal tadka'); assert.equal(await btn('Add Dal tadka now', dlg()).count(), 0); await shot('pick-ingredient');
+    await dlg().locator('li button').filter({ hasText: 'Dal tadka' }).click(); await dlg().getByLabel('Dal tadka unit').selectOption('g'); await dlg().getByLabel('Dal tadka quantity').fill('400'); await fill('Total cooked weight', '400'); await see(page.getByTestId('per100-calories'), '96'); await btn('Save recipe', dlg()).click(); await closed();
+  });
+  await step('+ logs the usual amount of a recipe or saved food, and opens the form when it cannot be calculated', async () => {
+    const plus = async (q, name) => { await btn('Add Food', meal('breakfast')).click(); await dlg().getByRole('searchbox').fill(q); await btn(`Add ${name} now`, dlg()).click(); }, row = (name) => meal('breakfast').getByTestId('entry').filter({ hasText: name });
+    await newFood({ name: 'Mystery laddu', n: {} }); await nav('Diary');
+    await plus('pulao', 'Vegetable pulao'); await closed(); await see(row('Vegetable pulao'), '300'); await plus('marie', 'Marie biscuit'); await closed(); await see(row('Marie biscuit'), '96');
+    await plus('mystery', 'Mystery laddu'); await see(dlg(), 'no nutrition values'); await btn('Close', dlg()).click(); await closed(); assert.equal(await row('Mystery laddu').count(), 0);
+  });
+  await step('cancelling Edit usual values returns to the form as it was; saving changes only later entries', async () => {
+    await btn('Add Food', meal('breakfast')).click(); await dlg().getByRole('searchbox').fill('marie'); await dlg().locator('li button').filter({ hasText: 'Marie biscuit' }).first().click(); await fill('Quantity', '3'); await shot('log-desktop');
+    const back = () => page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
+    await btn('Edit usual values', dlg()).click(); await fill('Food name', 'Oops'); await btn('Close', dlg()).click(); await back(); assert.equal(await dlg().getByLabel(/^Quantity/).inputValue(), '3'); await see(dlg().locator('h2'), 'Marie biscuit'); await preview(/288 kcal/);
+    await btn('Edit usual values', dlg()).click(); await btn(/^Per serving/, dlg()).first().click(); await fill('Calories', '100'); await btn('Save food', dlg()).click(); await back(); await preview(/100 kcal/); await toDiary();
+    await see(meal('breakfast').getByTestId('entry').filter({ hasText: 'Marie biscuit' }), '96'); await see(meal('breakfast').getByTestId('entry').filter({ hasText: 'Marie biscuit' }), '100');
+  });
 },
 async camera() {
   if (!WK) await step('camera reads a poor barcode, moves on by itself and calls the API once', async () => {
@@ -304,6 +321,27 @@ async iphone() {
     await open(); assert.equal(await btn('Delete', dlg()).count(), 0); await shot('guava'); await btn('Edit', dlg()).click(); await fill('Calories', '70'); await btn('Save food', dlg()).click(); await closed();
     assert.equal(await page.locator('main li').count(), 1, 'the edited food replaces the built-in one'); await see(page.locator('main li'), '70 kcal');
     await open(); await btn('Delete', dlg()).click(); await btn('Delete food', dlg()).click(); await closed(); await see(page.locator('main li'), '68 kcal'); await page.getByRole('searchbox').fill(''); await shot('foods-common'); await page.goto(`${URL_}#/diary`);
+  });
+  await step('a common dish is logged with one tap, and that meal alone can be changed', async () => {
+    const add = async (q) => { await btn('Add Food', meal('snacks')).click(); await dlg().getByRole('searchbox').fill(q); }, chai = meal('snacks').getByTestId('entry').filter({ hasText: 'cutting' });
+    await page.goto(`${URL_}#/diary`); await add('chai'); await see(dlg(), '1 glass · about 60 kcal · Estimate'); await shot('search-chai');
+    await btn('Add Chai, cutting (roadside) now', dlg()).click(); await closed(); await see(chai, '61'); await shot('chai-added');
+    await btn('Change').click(); await fill('Calories', '90'); await btn('Save changes', dlg()).click(); await closed(); await see(chai, '90');
+    await add('cutting'); await see(dlg(), 'about 60 kcal'); await btn('Close', dlg()).click(); await closed();
+  });
+  await step('usual values can be changed while logging, and deleting them brings the originals back', async () => {
+    await btn('Add Food', meal('snacks')).click(); await dlg().getByRole('searchbox').fill('irani'); await dlg().locator('li button').filter({ hasText: 'Irani chai' }).first().click(); await shot('log-irani');
+    await btn('Edit usual values', dlg()).click(); await fill('Calories', '150'); await shot('edit-usual'); await btn('Save food', dlg()).click(); await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1); await see(dlg().getByTestId('preview'), '150 kcal'); await btn('Add to Diary', dlg()).click(); await closed(); await see(meal('snacks').getByTestId('entry').filter({ hasText: 'Irani chai' }), '150');
+    await page.goto(`${URL_}#/foods`); await page.getByRole('searchbox').fill('irani'); const row = page.locator('main li').filter({ hasText: 'Irani chai' }); assert.equal(await row.count(), 1); await see(row, '150 kcal');
+    await row.getByRole('button').first().click(); await btn('Delete', dlg()).click(); await btn('Delete food', dlg()).click(); await closed(); await see(row, 'about 120 kcal'); await page.goto(`${URL_}#/diary`); await see(meal('snacks').getByTestId('entry').filter({ hasText: 'Irani chai' }), '150');
+  });
+  await step('a dish that is not in the list can use a similar one, and is remembered unless unticked', async () => {
+    const type = async (q) => { await btn('Add Food', meal('dinner')).click(); await dlg().getByRole('searchbox').fill(q); }, like = (name) => dlg().getByRole('region', { name: 'Similar dishes' }).getByRole('button').filter({ hasText: name }).click();
+    await page.goto(`${URL_}#/diary`); await type('schezwan noodles'); await see(dlg(), 'Use a similar dish?'); await shot('similar'); await like('Egg hakka noodles'); await see(dlg(), 'Using the values of Egg hakka noodles'); await shot('log-similar'); await btn('Add to Diary', dlg()).click(); await closed(); await see(meal('dinner'), 'Schezwan noodles');
+    await type('schezwan'); await btn('Add Schezwan noodles now', dlg()).click(); await closed(); await page.waitForFunction(() => document.querySelectorAll('[data-meal=dinner] [data-testid=entry]').length === 2);
+    await type('paneer momos'); await like('Momos, veg steamed'); await dlg().getByLabel('Remember this dish').uncheck(); await btn('Add to Diary', dlg()).click(); await closed(); await see(meal('dinner'), 'Paneer momos');
+    await type('paneer momos'); await dlg().getByRole('region', { name: 'Similar dishes' }).waitFor(); assert.equal(await btn('Add Paneer momos now', dlg()).count(), 0); await btn('Close', dlg()).click(); await closed();
+    await type('xyzzy'); await btn('Quick Add “xyzzy”', dlg()).click(); await see(dlg().locator('h2'), 'Quick Add'); assert.equal(await dlg().getByLabel(/^Food name/).inputValue(), 'xyzzy'); await page.keyboard.press('Escape'); await closed();
   });
   await step('the tab bar stays still while the content scrolls', async () => {
     await page.goto(`${URL_}#/settings`); const bar = page.getByRole('navigation', { name: 'Main' }).last(), before = await bar.boundingBox(); await page.getByText('Daily goals').first().waitFor();

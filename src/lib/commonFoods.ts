@@ -1,4 +1,5 @@
-/** Fruits and dry fruits that come with the app. They are not in the database: editing one saves the user's own version under the same ID, which then replaces it. */
+/** Dishes, fruits and dry fruits that come with the app. They are not in the database: editing one saves the user's own version under the same ID, which then replaces it. */
+import dishData from '../data/commonDishes.json';
 import data from '../data/commonFoods.json';
 import type { FoodWithNutrition, Nutrients, Serving } from './types';
 
@@ -15,9 +16,20 @@ function toFood(r: Row): FoodWithNutrition {
     serving, nutrition: { per100g: r.per100g }, nutritionSource: 'usda', verified: true, createdAt: '', updatedAt: '',
   };
 }
-const rows = data as Row[];
-export const COMMON_FOODS = rows.map(toFood);
-const WORDS = new Map(rows.map((r) => [PREFIX + r.id, r.words]));
+/** Values are for the whole usual portion, so that correcting them means "per glass" or "per plate". */
+interface Dish { id: string; name: string; words: string; category: string; count: number; piece: string; weightG?: number; volumeMl?: number; perServing: Nutrients }
+const toDish = (d: Dish): FoodWithNutrition => ({
+  id: PREFIX + d.id, name: d.name, category: d.category, measurementType: 'countable', preferredUnit: d.count === 1 ? 'piece' : 'serving',
+  serving: { size: d.count, unit: 'piece', pieceName: d.piece, ...(d.weightG && { weightG: d.weightG }), ...(d.volumeMl && { volumeMl: d.volumeMl }) },
+  nutrition: { perServing: d.perServing }, nutritionSource: 'estimate', verified: false, createdAt: '', updatedAt: '',
+});
+const rows = data as Row[], dishes = dishData as Dish[];
+export const COMMON_FOODS = [...dishes.map(toDish), ...rows.map(toFood)];
+/** Straight from the app, not the user's own version, which has been saved and so has a date. */
+export const isBuiltIn = (f: { id: string; updatedAt: string }) => isCommon(f.id) && !f.updatedAt;
+/** What the food form starts from. Saving built-in or estimated values makes them the user's own. */
+export const toEdit = (f: FoodWithNutrition): FoodWithNutrition => (isBuiltIn(f) || f.nutritionSource === 'estimate' ? { ...f, nutritionSource: 'user', verified: true } : f);
+const WORDS = new Map([...dishes, ...rows].map((r) => [PREFIX + r.id, r.words]));
 /** Other names people search for. They still work after the food has been edited. */
 export const searchWords = (id: string) => WORDS.get(id) ?? '';
 /** The built-in foods that the user has not replaced with their own version. */

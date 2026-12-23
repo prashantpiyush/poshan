@@ -60,6 +60,7 @@ export async function addEntry(input: EntryInput, alsoSaveFood?: FoodInput): Pro
   }));
   return id;
 }
+export const getEntry = (id: string) => getDb().food_diary.get(id);
 export const updateEntry = (e: DiaryEntry) => write(async (db) => { await db.food_diary.put({ ...cleanEntry(e), updatedAt: now() }); });
 export const deleteEntry = (id: string) => write((db) => db.food_diary.delete(id));
 export const restoreEntry = (e: DiaryEntry) => write(async (db) => { await db.food_diary.put(e); });

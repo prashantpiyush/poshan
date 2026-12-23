@@ -30,7 +30,7 @@ It has to be a working application, not a mock-up: persistent data, real scannin
 - Food types: solid, liquid, countable, custom.
 - Full precision is stored; rounding is for display only.
 - Values above a goal are shown in full, never cut off.
-- The food database starts empty. Nutrition values are not invented, so there is no built-in list of dishes.
+- The food database starts empty. Common dishes, fruits and nuts are built in beside it. Dishes are clearly labelled estimates, calculated from USDA data; the app never makes up a value from a name alone.
 - Starting goals are general adult figures, editable, and described as not being medical advice.
 
 ## Diary
@@ -81,6 +81,10 @@ It has to be a working application, not a mock-up: persistent data, real scannin
 - Values filed under the wrong heading can be moved to another basis with one tap, on the scanned product and in every nutrition form. The numbers stay as they are; nothing is converted.
 - New food on the Foods page first asks: by hand, barcode or nutrition label.
 - Common fruits and dry fruits are built in, with USDA averages copied by a script, never typed. They stay out of the database and backups. Editing one saves the user's own version under the same `common:` ID; deleting that brings the built-in one back.
+- About 110 everyday dishes are built in, because looking up a chai or a plate of momos took longer than eating it. Values come from USDA survey foods, or are added up by a script from a typical recipe where USDA has no entry or a very different one. Only USDA data is used: it is public domain, unlike the Indian tables (copyright, or no stated licence), and the Indian Nutrient Databank counts all the frying oil as eaten.
+- Dish values are stored per usual portion, so a correction means "per glass" or "per plate".
+- In Add Food, + logs the usual amount at once and the message offers Change. The name opens the quantity form, where Edit usual values changes the food itself.
+- A dish that is not in the list can take the values of a similar one. It is remembered under its new name unless that is unticked.
 - Publishing is started by hand, not by a push.
 - Back arrows return to the page the user came from. A finished scan is replaced in the history.
 - Label reading uses PaddleOCR models instead of Tesseract, which could not read a soft photo of red text on a dark pack however the picture was prepared. The cost is a larger one-time download.
