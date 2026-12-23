@@ -51,12 +51,13 @@ export const entriesBetween = (a: string, b: string) => getDb().food_diary.where
 
 const cleanEntry = <T extends EntryInput>(e: T): T => ({ ...structuredClone(e), name: e.name.trim(), profiles: cleanProfiles(e.profiles), consumed: cleanNutrients(e.consumed) });
 
-/** Optionally also saves a permanent food; both succeed or both fail. */
-export async function addEntry(input: EntryInput, alsoSaveFood?: FoodInput): Promise<string> {
-  const id = newId(), t = now(), foodId = alsoSaveFood ? newId() : input.foodId;
-  await write((db) => db.transaction('rw', db.food_diary, db.foods, db.food_nutrients, async () => {
+/** Optionally also saves a permanent food or recipe; both succeed or both fail. */
+export async function addEntry(input: EntryInput, alsoSaveFood?: FoodInput, alsoSaveRecipe?: { recipe: RecipeInput; ingredients: IngredientInput[] }): Promise<string> {
+  const id = newId(), t = now(), foodId = alsoSaveFood ? newId() : input.foodId, recipeId = alsoSaveRecipe ? newId() : input.recipeId;
+  await write((db) => db.transaction('rw', [db.food_diary, db.foods, db.food_nutrients, db.recipes, db.recipe_ingredients], async () => {
     if (alsoSaveFood) await putFoodRows(db, { ...alsoSaveFood, id: foodId!, createdAt: t, updatedAt: t });
-    await db.food_diary.put({ ...cleanEntry(input), foodId, id, createdAt: t, updatedAt: t });
+    if (alsoSaveRecipe) await putRecipeRows(db, alsoSaveRecipe.recipe, alsoSaveRecipe.ingredients, recipeId!, t, t);
+    await db.food_diary.put({ ...cleanEntry(input), foodId, ...(recipeId && { recipeId }), id, createdAt: t, updatedAt: t });
   }));
   return id;
 }
@@ -85,13 +86,17 @@ export const listRecipes = async (): Promise<RecipeWithIngredients[]> => {
   return rs.map((r) => ({ ...r, ingredients: ings.filter((i) => i.recipeId === r.id).sort((a, b) => a.position - b.position) }));
 };
 export type RecipeInput = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt'>;
-export async function saveRecipe(r: RecipeInput, ingredients: Omit<RecipeIngredient, 'recipeId' | 'position'>[], id?: string): Promise<string> {
+export type IngredientInput = Omit<RecipeIngredient, 'recipeId' | 'position'>;
+async function putRecipeRows(db: DiaryDB, r: RecipeInput, ingredients: IngredientInput[], recipeId: string, createdAt: string, updatedAt: string) {
+  await db.recipes.put({ ...r, manualTotals: cleanNutrients(r.manualTotals), id: recipeId, createdAt, updatedAt });
+  await db.recipe_ingredients.where('recipeId').equals(recipeId).delete();
+  await db.recipe_ingredients.bulkPut(ingredients.map((i, position) => ({ ...i, recipeId, position })));
+}
+export async function saveRecipe(r: RecipeInput, ingredients: IngredientInput[], id?: string): Promise<string> {
   const recipeId = id ?? newId(), t = now();
   await write((db) => db.transaction('rw', db.recipes, db.recipe_ingredients, async () => {
     const old = id ? await db.recipes.get(id) : undefined;
-    await db.recipes.put({ ...r, manualTotals: cleanNutrients(r.manualTotals), id: recipeId, createdAt: old?.createdAt ?? t, updatedAt: t });
-    await db.recipe_ingredients.where('recipeId').equals(recipeId).delete();
-    await db.recipe_ingredients.bulkPut(ingredients.map((i, position) => ({ ...i, recipeId, position })));
+    await putRecipeRows(db, r, ingredients, recipeId, old?.createdAt ?? t, t);
   }));
   return recipeId;
 }

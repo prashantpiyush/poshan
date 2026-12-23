@@ -1,7 +1,7 @@
 import { ChevronRight, Plus, ScanBarcode, Search, Zap } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { listFoods, listRecipes, recentRefs } from '../db/repo';
-import { commonBeside, isBuiltIn, searchWords } from '../lib/commonFoods';
+import { commonBeside, COOKING_INGREDIENTS, isBuiltIn, searchWords } from '../lib/commonFoods';
 import { recipeNutrition } from '../lib/nutrition';
 import { fmtAbout, fmtU, amountLabel, servingLabel } from '../lib/format';
 import { inOrder, matchesText, similar } from '../lib/search';
@@ -23,14 +23,14 @@ export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: 
 }
 type Item = { kind: 'food'; id: string; food: FoodWithNutrition } | { kind: 'recipe'; id: string; recipe: RecipeWithIngredients };
 
-export function PickList({ q, recipes = true, common = true, onPick, onAdd, onSimilar, empty }: { q: string; recipes?: boolean; common?: boolean; onPick: (i: Item) => void; /** Shows a separate + that logs at once. */ onAdd?: (i: Item) => void; /** Offers the closest foods when nothing matches. */ onSimilar?: (f: FoodWithNutrition) => void; empty: ReactNode }) {
+export function PickList({ q, recipes = true, common = true, ingredients, onPick, onAdd, onSimilar, empty }: { q: string; recipes?: boolean; common?: boolean; /** Also offers raw basics, before the dishes. */ ingredients?: boolean; onPick: (i: Item) => void; /** Shows a separate + that logs at once. */ onAdd?: (i: Item) => void; /** Offers the closest foods when nothing matches. */ onSimilar?: (f: FoodWithNutrition) => void; empty: ReactNode }) {
   const data = useLive(async () => ({ foods: await listFoods(), recipes: recipes ? await listRecipes() : [], recent: await recentRefs() }), [recipes]);
   const items = useMemo(() => {
     if (!data) return [];
     const all: Item[] = [...data.foods.filter((f) => matches(f, q)).map((food) => ({ kind: 'food' as const, id: food.id, food })), ...data.recipes.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).map((recipe) => ({ kind: 'recipe' as const, id: recipe.id, recipe })),
-      ...(common ? commonBeside(data.foods) : []).filter((f) => matches(f, q)).map((food) => ({ kind: 'food' as const, id: food.id, food }))];
+      ...[...(ingredients ? COOKING_INGREDIENTS : []), ...(common ? commonBeside(data.foods) : [])].filter((f) => matches(f, q)).map((food) => ({ kind: 'food' as const, id: food.id, food }))];
     return inOrder(all, q, data.recent, (i) => (i.kind === 'food' ? { name: i.food.name, builtIn: isBuiltIn(i.food) } : { name: i.recipe.name, builtIn: false }));
-  }, [data, q, common]);
+  }, [data, q, common, ingredients]);
   const close = useMemo(() => (data && onSimilar && !items.length ? similar(q, [...data.foods, ...commonBeside(data.foods)].map((f) => ({ item: f, text: `${f.name} ${searchWords(f.id)}` }))) : []), [data, q, items, !onSimilar]);
   if (!data) return null;
   if (!items.length) return (
@@ -76,12 +76,12 @@ export function AddFood({ date, meal, close }: { date: string; meal: Meal; close
     </Sheet>
   );
 }
-export function PickFood({ title, common, close, onPick }: { title: string; common?: boolean; close: () => void; onPick: (f: FoodWithNutrition) => void }) {
+export function PickFood({ title, common = true, close, onPick }: { title: string; /** Built-in foods and raw basics too, not only saved foods. */ common?: boolean; close: () => void; onPick: (f: FoodWithNutrition) => void }) {
   const { open } = useUI(), [q, setQ] = useState('');
   return (
     <Sheet title={title} onClose={close}>
       <SearchBox value={q} onChange={setQ} placeholder="Search your foods" autoFocus />
-      <PickList q={q} recipes={false} common={common} onPick={(i) => { if (i.kind === 'food') { close(); onPick(i.food); } }} empty={<Empty title="No matching food">Create it as a new food below.</Empty>} />
+      <PickList q={q} recipes={false} common={common} ingredients={common} onPick={(i) => { if (i.kind === 'food') { close(); onPick(i.food); } }} empty={<Empty title="No matching food">Create it as a new food below.</Empty>} />
       <Button className="w-full" onClick={() => open((c) => <FoodEditor food={blankFood({ name: q })} close={c} />)}><Plus size={18} />Create a new food</Button>
     </Sheet>
   );

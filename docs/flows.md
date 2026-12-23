@@ -41,6 +41,8 @@ flowchart TD
 
 **Quick Add** (`QuickAdd`) needs only a name and a quantity, and creates no food record unless the checkbox is ticked. The basis tab and the unit always move together (per 100 g with g, per 100 ml with ml, per serving with servings or pieces), so there is no serving size section. Only the active tab is used for the calculation. If it is empty while another tab has values, the form says so instead of logging nothing.
 
+**From ingredients** in Quick Add adds up a list (`Ingredients.tsx`, the same as in recipes), divides it by the servings in the dish and logs the servings eaten. Ticking the checkbox saves it as a recipe in the same transaction. Switching between the two ways keeps what was entered in both.
+
 **LogSheet** logs a saved food, a recipe or a scanned product, starting with its preferred unit. If the unit cannot be converted, it explains why and asks for the serving size for that entry only.
 
 **Add Food** searches saved foods, recipes and the built-in foods as you type: recently logged first, then the user's own, then the built-in ones, each with names that start with the text on top. The + (`logNow`) logs the usual amount without a form. If nothing matches, `similar` offers the closest foods; picking one opens LogSheet with the typed name and that food's values, and saves it as a new food unless "Remember this dish" is unticked. If nothing is close, Quick Add takes over the name.

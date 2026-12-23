@@ -11,7 +11,7 @@ export const fmtU = (n: number | undefined, key: NutrientKey) => (n === undefine
 export const fmtAbout = (kcal: number | undefined) => { if (kcal === undefined) return '–'; const step = kcal >= 100 ? 10 : kcal >= 10 ? 5 : 1; return `about ${fmt(Math.round(kcal / step) * step, 'calories')} kcal`; };
 export const fmtQty = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-const plural = (w: string, n: number) => (n === 1 || /s$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? `${w.slice(0, -1)}ies` : /(ch|sh|x)$/i.test(w) ? `${w}es` : `${w}s`);
+const plural = (w: string, n: number) => (n === 1 || /s$|^tb?sp$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? `${w.slice(0, -1)}ies` : /(ch|sh|x)$/i.test(w) ? `${w}es` : `${w}s`);
 export function unitLabel(u: Unit, s: Serving, n = 2) {
   if (u === 'serving') return plural('serving', n);
   if (u === 'piece') return plural(s.pieceName || 'piece', n);

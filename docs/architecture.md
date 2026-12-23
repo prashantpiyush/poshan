@@ -31,7 +31,7 @@ Keep `src/lib` free of React and database imports. That is what makes it cheap t
 | `src/lib/format.ts` | Number parsing and display. Rounding happens only here |
 | `src/lib/date.ts` | Calendar days as `YYYY-MM-DD` strings in local time; week and range helpers |
 | `src/lib/barcode.ts` | Check digits, UPC-E expansion, one canonical barcode form |
-| `src/lib/commonFoods.ts` | Built-in dishes, fruits and dry fruits, from `src/data/commonDishes.json` and `commonFoods.json` (made by `scripts/make-common-dishes.mjs` and `make-common-foods.mjs`; do not edit the JSON by hand) |
+| `src/lib/commonFoods.ts` | Built-in dishes, fruits, dry fruits and raw cooking ingredients, from `src/data/common*.json` (made by `scripts/make-common-*.mjs`; do not edit the JSON by hand) |
 | `src/lib/search.ts` | Matching and ordering food names, and finding similar dishes |
 | `src/lib/off.ts` | Open Food Facts request and field mapping |
 | `src/lib/softBarcode.ts` | Reads barcodes too blurred for the normal reader, as with laptop cameras |
@@ -46,6 +46,7 @@ Keep `src/lib` free of React and database imports. That is what makes it cheap t
 | `src/components/ui.tsx` | Buttons, fields, `Sheet`, confirmations, toasts, `useLive` |
 | `src/components/NutritionFields.tsx` | The nutrition form shared by every screen that edits nutrition |
 | `src/components/diaryForms.tsx` | `QuickAdd`, `LogSheet` (log a saved item), `EditEntry` |
+| `src/components/Ingredients.tsx` | The ingredient list shared by the recipe form and Quick Add |
 | `src/components/FoodPicker.tsx` | Search lists and the Add Food sheet |
 | `src/components/FoodEditor.tsx`, `LabelScanner.tsx`, `Camera.tsx`, `Status.tsx` | Food form, label scanning, camera view, banners and export |
 

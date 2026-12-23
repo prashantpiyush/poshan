@@ -8,6 +8,7 @@ import { BASES, BASIS_LABEL, MEALS, MEAL_LABEL, NUTRIENT_KEYS, type Basis, type 
 import { recipeNutrition } from '../lib/nutrition';
 import { Button, Check, errorText, Field, Note, NumField, Segmented, SelectField, Sheet, useUI } from './ui';
 import { FoodEditor } from './FoodEditor';
+import { calcRow, consumedOf, IngredientRows, rowsProblem, toIngredients, type Row } from './Ingredients';
 import { fromForm, Fold, MeasurementField, NutrientInputs, nutrientText, ProfileFields, readNutrientText, ServingFields, toForm, unitOptions, type NutrientText } from './NutritionFields';
 
 /** All four meals in view. It starts on the meal the user came from, or the usual one for the time of day. */
@@ -28,6 +29,7 @@ export function QuickAdd({ date, meal: initialMeal, name: initialName = '', clos
   const { toast } = useUI();
   const [name, setName] = useState(initialName), [qty, setQty] = useState('1'), [unit, setUnitRaw] = useState<Unit>('serving'), [meal, setMeal] = useState(initialMeal);
   const [form, setFormRaw] = useState(() => toForm()), [basis, setBasisRaw] = useState<Basis>('perServing'), [save, setSave] = useState(false);
+  const [how, setHow] = useState<'values' | 'ingredients'>('values'), [rows, setRows] = useState<Row[]>([]), [makes, setMakes] = useState('1'), [ate, setAte] = useState('1');
   const [error, setError] = useState<string>(), [busy, setBusy] = useState(false);
   const setForm = (f: typeof form) => { setFormRaw(f); setError(undefined); };
   // The unit and the nutrition basis always match, so a serving size is never needed here.
@@ -43,7 +45,21 @@ export function QuickAdd({ date, meal: initialMeal, name: initialName = '', clos
   const elsewhere = !profiles[basis] ? BASES.find((b) => profiles[b]) : undefined;
   const elsewhereText = elsewhere && `Your values are under “${BASIS_LABEL[elsewhere]}”. Enter them under “${BASIS_LABEL[basis]}”, or switch back.`;
 
+  const calcs = rows.map(calcRow), dish = { method: 'ingredients' as const, servings: parseNum(makes), manualTotals: {} }, built = recipeNutrition(dish, consumedOf(calcs));
+  const eaten = parseNum(ate) ?? NaN, builtCalc = calculate(built.profiles, {}, eaten, 'serving');
+  const submitBuilt = async () => {
+    if (!name.trim()) return setError('Enter a food name.');
+    const problem = rowsProblem(rows, calcs);
+    if (problem) return setError(problem);
+    if (!(dish.servings! > 0)) return setError('Servings in the dish must be a number above zero.');
+    if (!(eaten > 0)) return setError('Servings you ate must be a number above zero.');
+    setBusy(true);
+    const entry: EntryInput = { date, meal, source: save ? 'recipe' : 'quick', name, quantity: eaten, unit: 'serving', measurementType: 'solid', serving: {}, profiles: built.profiles, basisUsed: builtCalc.ok ? builtCalc.basis : null, consumed: builtCalc.ok ? builtCalc.nutrients : {}, ...(built.incomplete.length && { incomplete: built.incomplete }) };
+    try { await addEntry(entry, undefined, save ? { recipe: { name: name.trim(), ...dish, preferredUnit: 'serving' }, ingredients: toIngredients(rows, calcs) } : undefined); close(); toast(save ? 'Added to diary and saved to Recipes' : `Added to ${MEAL_LABEL[meal]}`); } catch (e) { setError(errorText(e)); setBusy(false); }
+  };
+
   const submit = async () => {
+    if (how === 'ingredients') return submitBuilt();
     if (!name.trim()) return setError('Enter a food name.');
     if (formError) return setError(formError);
     if (!(quantity > 0)) return setError('Enter a quantity greater than zero.');
@@ -54,8 +70,20 @@ export function QuickAdd({ date, meal: initialMeal, name: initialName = '', clos
     try { await addEntry(entry, food); close(); toast(save ? 'Added to diary and saved to Foods' : `Added to ${MEAL_LABEL[meal]}`); } catch (e) { setError(errorText(e)); setBusy(false); }
   };
   return (
-    <Sheet title="Quick Add" onClose={close} onSubmit={submit} footer={<><Preview r={calc} /><Button type="submit" variant="primary" disabled={busy}>Add to Diary</Button></>}>
+    <Sheet title="Quick Add" onClose={close} onSubmit={submit} footer={<><Preview r={how === 'ingredients' ? builtCalc : calc} /><Button type="submit" variant="primary" disabled={busy}>Add to Diary</Button></>}>
       <Field label="Food name" required autoFocus value={name} onChange={(v) => { setName(v); setError(undefined); }} placeholder="e.g. Homemade vegetable pulao" />
+      <Segmented label="How to add nutrition" value={how} onChange={(v) => { setHow(v); setError(undefined); }} options={[{ value: 'values', label: 'Enter values' }, { value: 'ingredients', label: 'From ingredients' }]} />
+      {how === 'ingredients' ? <>
+        <section className="space-y-3" aria-label="Ingredients">
+          {!rows.length && <p className="text-sm text-muted">Add what went into the dish. Calories and macros are added up for you.</p>}
+          <IngredientRows rows={rows} calcs={calcs} setRows={(f) => { setRows(f); setError(undefined); }} />
+        </section>
+        <div className="grid grid-cols-2 gap-3">
+          <NumField label="Servings in the dish" required value={makes} onChange={(v) => { setMakes(v); setError(undefined); }} />
+          <NumField label="Servings you ate" required value={ate} onChange={(v) => { setAte(v); setError(undefined); }} />
+        </div>
+        {built.incomplete.length > 0 && <p className="text-[13px] text-muted">Some ingredients have no data for a few nutrients, so those totals may be low.</p>}
+      </> : <>
       <div className="grid grid-cols-2 gap-3">
         <NumField label="Quantity" required value={qty} onChange={setQty} />
         <SelectField label="Unit" value={unit} onChange={setUnit} options={unitOptions(form.serving)} />
@@ -64,8 +92,9 @@ export function QuickAdd({ date, meal: initialMeal, name: initialName = '', clos
       {unit === 'piece' && <p className="text-[13px] text-muted">Enter the values for one piece.</p>}
       {elsewhereText && <Note tone="warn">{elsewhereText}</Note>}
       <MeasurementField form={form} setForm={setForm} onPick={setUnit} />
+      </>}
       <MealPicker value={meal} onChange={setMeal} />
-      <Check checked={save} onChange={setSave}>Also save this food to my food database.</Check>
+      <Check checked={save} onChange={setSave}>{how === 'ingredients' ? 'Also save this as a recipe, to log or change later.' : 'Also save this food to my food database.'}</Check>
       {error && <Note tone="error">{error}</Note>}
     </Sheet>
   );

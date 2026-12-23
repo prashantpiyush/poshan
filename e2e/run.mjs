@@ -357,6 +357,18 @@ async iphone() {
     await tab('Diary'); await btn('Previous week').click(); await at('date='); const day = await page.evaluate(() => location.hash); await btn('Scan barcode for Lunch').click(); await at('scan'); await arrow(); await page.waitForFunction((h) => location.hash === h, day);
     const fresh = await ctx.newPage(); await fresh.goto(URL_ + '#/scan'); await fresh.getByRole('button', { name: 'Back', exact: true }).click(); await fresh.locator('[data-meal]').first().waitFor(); await fresh.close();
   });
+  await step('Quick Add can be built from ingredients, for one meal or saved as a recipe', async () => {
+    const add = async (q, name, qty) => { await btn('Add ingredient', dlg()).click(); await dlg().getByRole('searchbox').fill(q); await dlg().locator('li button').filter({ hasText: name }).first().click(); await dlg().getByLabel(`${name} quantity`).fill(qty); }, how = (n) => dlg().getByRole('group', { name: 'How to add nutrition' }).getByRole('button', { name: n }).click();
+    const start = async (name) => { await btn('Quick Add', meal('dinner')).click(); await fill('Food name', name); }, row = (name) => meal('dinner').getByTestId('entry').filter({ hasText: name });
+    await page.goto(`${URL_}#/diary`); await start('Anda fry'); await fill('Calories', '77'); await how('From ingredients'); assert.equal(await dlg().getByLabel('Calories', { exact: true }).count(), 0); await shot('quick-ingredients-empty');
+    await btn('Add to Diary', dlg()).click(); await see(dlg(), 'Add at least one ingredient.'); await add('anda', 'Egg, raw', '2'); await add('tel', 'Oil, cooking', '1'); await preview(/263 kcal/); await shot('quick-ingredients');
+    await how('Enter values'); await preview(/77 kcal/); await how('From ingredients'); await preview(/263 kcal/); // switching loses nothing
+    await fill('Servings in the dish', '2'); await preview(/132 kcal/); await fill('Servings you ate', '0'); await btn('Add to Diary', dlg()).click(); await see(dlg(), 'Servings you ate must be'); await fill('Servings you ate', '1'); await toDiary(); await see(row('Anda fry'), '132');
+    await row('Anda fry').click(); await fill('Quantity', '2'); await btn('Save changes', dlg()).click(); await closed(); await see(row('Anda fry'), '263');
+    await start('Aloo fry'); await how('From ingredients'); await add('aloo', 'Potato, raw', '200'); await add('tel', 'Oil, cooking', '1'); await dlg().getByLabel(/Also save this as a recipe/).check(); await toDiary(); await see(row('Aloo fry'), '258');
+    await page.goto(`${URL_}#/recipes`); await see(page.locator('main li'), '2 ingredients'); assert.equal(await page.locator('main li').count(), 1, 'only the ticked one became a recipe'); await page.goto(`${URL_}#/diary`);
+    await btn('Add Food', meal('dinner')).click(); await dlg().getByRole('searchbox').fill('onion, raw'); await see(dlg(), 'Nothing matches'); await btn('Close', dlg()).click(); await closed();
+  });
   await step('meal buttons: a default is chosen and can be changed in one tap', async () => {
     await page.goto(`${URL_}#/diary`); await btn('Quick Add', meal('lunch')).click(); const g = dlg().getByRole('group', { name: 'Meal' });
     assert.equal(await g.getByRole('button').count(), 4); assert.equal(await g.locator('[aria-pressed=true]').innerText(), 'Lunch'); await fill('Food name', 'Moved roti'); await fill('Calories', '100'); await g.getByRole('button', { name: 'Breakfast' }).click(); await shot('meal-buttons'); await toDiary(); await see(meal('breakfast'), 'Moved roti');

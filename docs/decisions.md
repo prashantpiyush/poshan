@@ -85,6 +85,8 @@ It has to be a working application, not a mock-up: persistent data, real scannin
 - Dish values are stored per usual portion, so a correction means "per glass" or "per plate".
 - In Add Food, + logs the usual amount at once and the message offers Change. The name opens the quantity form, where Edit usual values changes the food itself.
 - A dish that is not in the list can take the values of a similar one. It is remembered under its new name unless that is unticked.
+- Quick Add takes either typed values or a list of ingredients, split into servings. Typed values stay the default. The diary keeps only the totals of an ingredient list, unless it is also saved as a recipe.
+- Raw basics (oil, onion, uncooked rice) are built in for this, and offered only when picking ingredients, so that they do not get in the way of logging a meal.
 - Publishing is started by hand, not by a push.
 - Back arrows return to the page the user came from. A finished scan is replaced in the history.
 - Label reading uses PaddleOCR models instead of Tesseract, which could not read a soft photo of red text on a dark pack however the picture was prepared. The cost is a larger one-time download.

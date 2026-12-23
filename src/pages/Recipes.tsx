@@ -1,15 +1,16 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { deleteRecipe, getFood, listFoods, listRecipes, newId, saveRecipe } from '../db/repo';
+import { deleteRecipe, getFood, listFoods, listRecipes, saveRecipe } from '../db/repo';
 import { today } from '../lib/date';
-import { fmt, fmtU, numStr, parseNum } from '../lib/format';
+import { fmt, numStr, parseNum } from '../lib/format';
 import { mealNow } from '../lib/meal';
-import { calculate, recipeNutrition } from '../lib/nutrition';
-import { NUTRIENTS, NUTRIENT_KEYS, type FoodWithNutrition, type RecipeIngredient, type RecipeWithIngredients, type Unit } from '../lib/types';
+import { recipeNutrition } from '../lib/nutrition';
+import { NUTRIENTS, NUTRIENT_KEYS, type RecipeWithIngredients } from '../lib/types';
 import { LogSheet, recipeLoggable } from '../components/diaryForms';
-import { PickFood, recipeLine, SearchBox } from '../components/FoodPicker';
-import { NutrientInputs, nutrientText, readNutrientText, unitOptions } from '../components/NutritionFields';
-import { Button, cx, Empty, errorText, Field, IconButton, Note, NumField, PageHead, Segmented, SelectField, Sheet, useLive, useUI } from '../components/ui';
+import { recipeLine, SearchBox } from '../components/FoodPicker';
+import { calcRow, consumedOf, IngredientRows, rowFrom, rowsProblem, toIngredients, type Row } from '../components/Ingredients';
+import { NutrientInputs, nutrientText, readNutrientText } from '../components/NutritionFields';
+import { Button, cx, Empty, errorText, Field, Note, NumField, PageHead, Segmented, SelectField, Sheet, useLive, useUI } from '../components/ui';
 
 export function Recipes() {
   const ui = useUI(), all = useLive(listRecipes, []), [q, setQ] = useState('');
@@ -35,10 +36,6 @@ export function Recipes() {
   );
 }
 
-type Row = Omit<RecipeIngredient, 'recipeId' | 'position' | 'consumed'> & { qty: string };
-const rowFrom = (f: FoodWithNutrition, keep?: Row): Row => ({ id: keep?.id ?? newId(), foodId: f.id, name: f.name, quantity: 0, qty: keep?.qty ?? (f.preferredUnit === 'g' || f.preferredUnit === 'ml' ? '100' : '1'), unit: keep?.unit ?? f.preferredUnit, serving: f.serving, profiles: f.nutrition, measurementType: f.measurementType, snapshotAt: new Date().toISOString() });
-const calcRow = (r: Row) => calculate(r.profiles, r.serving, parseNum(r.qty) ?? NaN, r.unit);
-
 function RecipeEditor({ recipe, close }: { recipe?: RecipeWithIngredients; close: () => void }) {
   const ui = useUI();
   const [name, setName] = useState(recipe?.name ?? ''), [method, setMethod] = useState(recipe?.method ?? 'ingredients'), [weight, setWeight] = useState(numStr(recipe?.finishedWeightG)), [servings, setServings] = useState(numStr(recipe?.servings)), [size, setSize] = useState(numStr(recipe?.servingSizeG));
@@ -50,8 +47,7 @@ function RecipeEditor({ recipe, close }: { recipe?: RecipeWithIngredients; close
 
   const calcs = rows.map(calcRow), { value: manualTotals, bad } = readNutrientText(manual);
   const shape = { method, finishedWeightG: parseNum(weight), servings: parseNum(servings), servingSizeG: parseNum(size), manualTotals };
-  const out = recipeNutrition(shape, calcs.map((c) => ({ consumed: c.ok ? c.nutrients : {} })));
-  const update = touch((id: string, p: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...p } : r))));
+  const out = recipeNutrition(shape, consumedOf(calcs));
   const refresh = async () => { const next = await Promise.all(rows.map(async (r) => { const f = r.foodId && outdated.includes(r) ? await getFood(r.foodId) : undefined; return f ? rowFrom(f, r) : r; })); touch(setRows)(next); };
 
   const submit = async () => {
@@ -60,12 +56,11 @@ function RecipeEditor({ recipe, close }: { recipe?: RecipeWithIngredients; close
     if (method === 'manual' && bad.length) return setError(`${NUTRIENTS[bad[0]].label} is not a valid number.`);
     if (method === 'manual' && !Object.keys(manualTotals).length) return setError('Enter the total nutrition for the whole dish.');
     if (method === 'manual' && !shape.finishedWeightG && !shape.servings) return setError('Enter the cooked weight or the number of servings.');
-    if (method === 'ingredients' && !rows.length) return setError('Add at least one ingredient.');
-    const broken = calcs.findIndex((c, i) => (!c.ok && c.missing !== 'nutrition') || !(parseNum(rows[i].qty)! > 0));
-    if (broken >= 0) { const c = calcs[broken]; return setError(`${rows[broken].name}: ${c.ok ? 'check the quantity.' : c.reason}`); }
+    const problem = method === 'ingredients' || rows.length ? rowsProblem(rows, calcs) : undefined;
+    if (problem) return setError(problem);
     if (shape.servingSizeG && shape.finishedWeightG && shape.servingSizeG > shape.finishedWeightG) return setError('One serving cannot weigh more than the whole dish.');
     try {
-      await saveRecipe({ name: name.trim(), ...shape, preferredUnit: pref }, rows.map(({ qty, ...r }, i) => { const c = calcs[i]; return { ...r, quantity: parseNum(qty)!, consumed: c.ok ? c.nutrients : {} }; }), recipe?.id);
+      await saveRecipe({ name: name.trim(), ...shape, preferredUnit: pref }, toIngredients(rows, calcs), recipe?.id);
       close(); ui.toast(recipe ? 'Recipe updated' : 'Recipe saved');
     } catch (e) { setError(errorText(e)); }
   };
@@ -83,18 +78,11 @@ function RecipeEditor({ recipe, close }: { recipe?: RecipeWithIngredients; close
           {method === 'ingredients' ? (
             <section className="space-y-3" aria-label="Ingredients">
               {outdated.length > 0 && <Note tone="warn" action={<Button onClick={refresh}>Update</Button>}>{outdated.map((r) => r.name).join(', ')} changed in Foods since being added here.</Note>}
-              {rows.length > 0 && <ul className="card divide-y divide-line">{rows.map((r, i) => { const c = calcs[i]; return (
-                <li key={r.id} className="space-y-2 p-3">
-                  <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[15px] font-medium">{r.name}</span><span className="num text-sm text-muted">{c.ok ? fmtU(c.nutrients.calories, 'calories') : '–'}</span><IconButton label={`Remove ${r.name}`} onClick={() => touch(setRows)(rows.filter((x) => x.id !== r.id))}><Trash2 size={18} /></IconButton></div>
-                  <div className="grid grid-cols-2 gap-2"><input aria-label={`${r.name} quantity`} inputMode="decimal" className="control" value={r.qty} onChange={(e) => update(r.id, { qty: e.target.value })} />
-                    <select aria-label={`${r.name} unit`} className="control" value={r.unit} onChange={(e) => update(r.id, { unit: e.target.value as Unit })}>{unitOptions(r.serving).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-                  {!c.ok && <p className="text-[13px] text-warn">{c.reason}</p>}
-                </li>); })}</ul>}
-              <Button className="w-full" onClick={() => ui.open((c) => <PickFood title="Add ingredient" close={c} onPick={(f) => touch(setRows)([...rows, rowFrom(f)])} />)}><Plus size={18} />Add ingredient</Button>
+              <IngredientRows rows={rows} calcs={calcs} setRows={touch(setRows)} />
             </section>
           ) : (
             <section className="space-y-3" aria-label="Total nutrition">
-              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Nutrition for the whole dish</h3>{rows.length > 0 && <Button variant="ghost" onClick={async () => { if (Object.keys(manualTotals).length && !(await ui.confirm({ title: 'Replace typed totals?', body: 'The totals you typed will be replaced by the ones calculated from the ingredients.', confirm: 'Replace' }))) return; touch(setManual)(nutrientText(recipeNutrition({ ...shape, method: 'ingredients' }, calcs.map((c) => ({ consumed: c.ok ? c.nutrients : {} }))).totals)); setVersion(version + 1); }}>Copy from ingredients</Button>}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Nutrition for the whole dish</h3>{rows.length > 0 && <Button variant="ghost" onClick={async () => { if (Object.keys(manualTotals).length && !(await ui.confirm({ title: 'Replace typed totals?', body: 'The totals you typed will be replaced by the ones calculated from the ingredients.', confirm: 'Replace' }))) return; touch(setManual)(nutrientText(recipeNutrition({ ...shape, method: 'ingredients' }, consumedOf(calcs)).totals)); setVersion(version + 1); }}>Copy from ingredients</Button>}</div>
               <NutrientInputs key={version} value={manual} onChange={touch(setManual)} />
             </section>
           )}
