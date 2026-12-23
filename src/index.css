@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', sans-serif;
+  --color-canvas: #f6f7f5;
+  --color-ink: #1c2420;
+  --color-muted: #5d6963;
+  --color-line: #e3e7e3;
+  --color-leaf: #1f8a4c;
+  --color-leaf-dark: #17713d;
+  --color-leaf-soft: #e9f5ed;
+  --color-warn: #9a5400;
+  --color-warn-soft: #fdf3e1;
+  --color-over: #d97a06;
+  --color-danger: #b42318;
+  --shadow-card: 0 1px 2px rgb(20 40 30 / 0.05);
+}
+@layer base {
+  html { -webkit-text-size-adjust: 100%; color: var(--color-ink); background: var(--color-canvas); }
+  body { min-height: 100dvh; overscroll-behavior-y: none; }
+  /* Behave like an app under the finger: visible press, no double-tap zoom, no text selection or link preview on controls. */
+  button, a, label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button, a, summary, nav { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  @media (hover: none) { button:not(:disabled):active, a:active, summary:active, label.cursor-pointer:active { opacity: 0.55; } }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-leaf); outline-offset: 2px; }
+  /* 16px stops iOS from zooming in when a field is focused. */
+  input, select, textarea { font-size: 16px; }
+  summary { list-style: none; } summary::-webkit-details-marker { display: none; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+@utility num { font-variant-numeric: tabular-nums; }
+@utility card { background: #fff; border: 1px solid var(--color-line); border-radius: 0.875rem; box-shadow: var(--shadow-card); }
+@utility control {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; background: #fff; border: 1px solid #cfd6d0; border-radius: 0.625rem;
+  &:focus { outline: 2px solid var(--color-leaf); outline-offset: -1px; border-color: transparent; }
+  &[aria-invalid='true'] { border-color: var(--color-danger); }
+}
+select.control { appearance: none; padding-right: 2.25rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235d6963' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.75rem center; }
+input[type='date'].control { appearance: none; min-width: 0; }
+dialog.sheet { --gap: calc(env(safe-area-inset-top) + 1.75rem); max-width: none; max-height: none; margin: 0; padding: 0; border: 0; width: 100%; position: fixed; inset: auto 0; top: calc(var(--vt, 0px) + var(--gap)); height: calc(var(--vh, 100dvh) - var(--gap)); background: var(--color-canvas); color: inherit; border-radius: 1rem 1rem 0 0; overflow: hidden; outline: none; animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+dialog.sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet[data-keyboard] { --gap: 0.75rem; }
+dialog.sheet.small { top: auto; bottom: 0; height: auto; max-height: 90dvh; }
+dialog.sheet::backdrop { background: rgb(15 30 22 / 0.4); }
+.sheet-head { touch-action: none; }
+.sheet-foot { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+[data-keyboard] .sheet-foot { padding-bottom: 0.75rem; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-in { from { opacity: 0; } }
+@media (min-width: 768px) {
+  dialog.sheet { inset: 0; margin: auto; width: min(40rem, 94vw); height: fit-content; max-height: 90dvh; border-radius: 1rem; box-shadow: 0 20px 50px rgb(15 30 22 / 0.2); animation: sheet-in 0.12s; }
+  dialog.sheet.small { inset: 0; width: min(28rem, 94vw); border-radius: 1rem; }
+  dialog.sheet.wide { width: min(58rem, 94vw); }
+  .sheet-head { touch-action: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
