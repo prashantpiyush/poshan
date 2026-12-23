@@ -24,7 +24,7 @@ test('raw ingredients have plausible values, work in every offered measure, and 
     for (const u of ['g', 'piece', f.preferredUnit] as const) expect(calculate(f.nutrition, f.serving, 1, u).ok, `${f.name} ${u}`).toBe(true);
     expect(COMMON_FOODS.some((x) => x.id === f.id)).toBe(false);
   }
-  for (const [q, id] of [['tel', 'oil'], ['pyaz', 'onion'], ['aloo', 'potato'], ['anda', 'egg'], ['dahi', 'curd']]) expect(COOKING_INGREDIENTS.filter((f) => matches(f, q)).map((f) => f.id), q).toContain(`common:raw-${id}`);
+  for (const [q, id] of [['tel', 'oil'], ['olive oil', 'olive-oil'], ['mustard oil', 'mustard-oil'], ['sarson', 'mustard-oil'], ['pyaz', 'onion'], ['aloo', 'potato'], ['anda', 'egg'], ['dahi', 'curd']]) expect(COOKING_INGREDIENTS.filter((f) => matches(f, q)).map((f) => f.id), q).toContain(`common:raw-${id}`);
 });
 test('household measures', () => {
   expect(kcal(row('oil', '1'))).toBeCloseTo(120.2, 1); expect(kcal(row('egg', '2'))).toBeCloseTo(143); expect(kcal(row('milk', '237', 'ml'))).toBeCloseTo(kcal(row('milk', '244', 'g')));
