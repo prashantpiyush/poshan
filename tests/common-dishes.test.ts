@@ -33,6 +33,8 @@ test('everyday words find the dish first', () => {
   expect(find('irani')[0]).toBe('Irani chai');
   for (const [q, name] of [['momo', 'Momos, veg steamed'], ['dumpling', 'Momos, veg steamed'], ['fried rice', 'Veg fried rice'], ['idly', 'Idli'], ['dosa', 'Dosa, plain'], ['golgappa', 'Pani puri'], ['egg hakka', 'Egg hakka noodles']]) expect(find(q), q).toContain(name);
   expect(find('dosa')[0]).toBe('Dosa, plain');
+  for (const [q, name] of [['chicken tikka', 'Chicken tikka'], ['paneer tikka', 'Paneer tikka'], ['chicken wings', 'Chicken wings, fried'], ['maggi', 'Instant noodles, masala'], ['maggie', 'Instant noodles, masala'], ['chicken burger', 'Chicken burger, crispy']]) expect(find(q)[0], q).toBe(name);
+  expect(near('chicking wings')[0]).toMatch(/^Chicken wings/);
 });
 test('recent items come first, then the user\'s own foods, then built-in ones', () => {
   const items = [{ id: 'mine', name: 'Amma\'s paratha' }, { id: 'mine2', name: 'Paratha, home' }, { id: 'b1', name: 'Aloo paratha' }, { id: 'b2', name: 'Paratha, plain' }];
