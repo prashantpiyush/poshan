@@ -31,6 +31,7 @@ Keep `src/lib` free of React and database imports. That is what makes it cheap t
 | `src/lib/format.ts` | Number parsing and display. Rounding happens only here |
 | `src/lib/date.ts` | Calendar days as `YYYY-MM-DD` strings in local time; week and range helpers |
 | `src/lib/barcode.ts` | Check digits, UPC-E expansion, one canonical barcode form |
+| `src/lib/commonFoods.ts` | Built-in fruits and dry fruits, from `src/data/commonFoods.json` (made by `scripts/make-common-foods.mjs`) |
 | `src/lib/off.ts` | Open Food Facts request and field mapping |
 | `src/lib/softBarcode.ts` | Reads barcodes too blurred for the normal reader, as with laptop cameras |
 | `src/lib/labelReader.ts`, `labelReader.worker.ts` | Finds and reads the text of a label photo, on the device |

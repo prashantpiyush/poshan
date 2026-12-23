@@ -53,6 +53,6 @@ Add `?storage=session` before the `#` in the address to try session-only mode.
 
 ## License
 
-MIT, see `LICENSE`. Product data fetched while scanning comes from Open Food Facts and is under its own license (ODbL).
+MIT, see `LICENSE`. Product data fetched while scanning comes from Open Food Facts and is under its own license (ODbL). Fruit and dry-fruit values come from USDA FoodData Central (public domain).
 
 Label reading uses the PP-OCRv4 models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache License 2.0) and ONNX Runtime (MIT).

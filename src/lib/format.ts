@@ -9,7 +9,7 @@ export function fmt(n: number | undefined, key: NutrientKey = 'protein'): string
 export const fmtU = (n: number | undefined, key: NutrientKey) => (n === undefined ? '–' : `${fmt(n, key)} ${NUTRIENTS[key].unit}`);
 export const fmtQty = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-const plural = (w: string, n: number) => (n === 1 || /s$/i.test(w) ? w : `${w}s`);
+const plural = (w: string, n: number) => (n === 1 || /s$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? `${w.slice(0, -1)}ies` : /(ch|sh|x)$/i.test(w) ? `${w}es` : `${w}s`);
 export function unitLabel(u: Unit, s: Serving, n = 2) {
   if (u === 'serving') return plural('serving', n);
   if (u === 'piece') return plural(s.pieceName || 'piece', n);

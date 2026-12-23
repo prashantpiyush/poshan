@@ -167,9 +167,9 @@ async camera() {
     await scan(); await see(page.locator('article'), 'Saved in your foods'); assert.equal(calls, 1); await shot('scan-result');
     assert.equal(await page.getByRole('button', { name: /Save to Food Database/i }).count(), 0);
     const name = await page.locator('article h2').innerText();
-    await btn('Add to Diary').click(); await preview(/\d+ kcal/); await toDiary(); await see(meal('snacks'), name); await nav('Foods'); await see(page.locator('main li'), name); assert.equal(await page.locator('main li').count(), 1, 'saved once');
+    await btn('Add to Diary').click(); await preview(/\d+ kcal/); await toDiary(); await see(meal('snacks'), name); await nav('Foods'); await see(page.locator('main li'), name); assert.equal(await page.locator('main ul').first().locator('li').count(), 1, 'saved once');
     await scan(); await page.waitForTimeout(500); assert.equal(calls, 1, 'a second scan must not call the API');
-    await btn('Edit Nutrition').click(); await fill('Barcode', ''); await btn('Save food', dlg()).click(); await closed(); await page.waitForTimeout(300); assert.equal(calls, 1); await nav('Foods'); assert.equal(await page.locator('main li').count(), 1, 'editing the barcode must not create a duplicate');
+    await btn('Edit Nutrition').click(); await fill('Barcode', ''); await btn('Save food', dlg()).click(); await closed(); await page.waitForTimeout(300); assert.equal(calls, 1); await nav('Foods'); assert.equal(await page.locator('main ul').first().locator('li').count(), 1, 'editing the barcode must not create a duplicate');
   });
 },
 async products() {
@@ -295,6 +295,15 @@ async iphone() {
     assert.ok(await bottom(dlg().getByLabel(/^Food name/)) <= limit, 'the field in use is visible'); assert.ok(await bottom(add) > limit, 'the button does not take up space');
     await dlg().locator('form').evaluate((f) => f.scrollTo(0, f.scrollHeight)); assert.ok(await bottom(add) <= limit, 'the button can be reached by scrolling'); await shot('keyboard-end');
     await page.evaluate(() => { visualViewport.height += 336; visualViewport.dispatchEvent(new Event('resize')); }); assert.equal(await page.locator('dialog[data-keyboard]').count(), 0); await btn('Close', dlg()).click(); await closed(); await page.reload();
+  });
+  await step('common fruits and dry fruits are there without adding them', async () => {
+    const pickFirst = async (q, name) => { await btn('Add Food', meal('snacks')).click(); await dlg().getByRole('searchbox').fill(q); await dlg().locator('li button').filter({ hasText: name }).first().click(); };
+    await page.goto(`${URL_}#/diary`); await pickFirst('kela', 'Banana (Kela)'); await see(dlg(), '105 kcal'); await shot('log-banana'); await btn('Add to Diary', dlg()).click(); await closed(); await see(meal('snacks'), 'Banana (Kela)');
+    await pickFirst('badam', 'Almonds (Badam)'); await see(dlg(), '69 kcal'); await shot('log-almonds'); await page.keyboard.press('Escape'); await closed();
+    const open = async () => { await page.goto(`${URL_}#/foods`); await page.getByRole('searchbox').fill('amrood'); await page.locator('main li button').filter({ hasText: 'Guava' }).first().click(); };
+    await open(); assert.equal(await btn('Delete', dlg()).count(), 0); await shot('guava'); await btn('Edit', dlg()).click(); await fill('Calories', '70'); await btn('Save food', dlg()).click(); await closed();
+    assert.equal(await page.locator('main li').count(), 1, 'the edited food replaces the built-in one'); await see(page.locator('main li'), '70 kcal');
+    await open(); await btn('Delete', dlg()).click(); await btn('Delete food', dlg()).click(); await closed(); await see(page.locator('main li'), '68 kcal'); await page.getByRole('searchbox').fill(''); await shot('foods-common'); await page.goto(`${URL_}#/diary`);
   });
   await step('the tab bar stays still while the content scrolls', async () => {
     await page.goto(`${URL_}#/settings`); const bar = page.getByRole('navigation', { name: 'Main' }).last(), before = await bar.boundingBox(); await page.getByText('Daily goals').first().waitFor();

@@ -8,7 +8,7 @@ import { LabelScanner } from './LabelScanner';
 import { fitBasis, fromForm, Fold, MeasurementField, ProfileFields, ServingFields, toForm, unitOptions } from './NutritionFields';
 import { Button, Check, errorText, Field, Note, SelectField, Sheet, useUI } from './ui';
 
-export const CATEGORIES = ['Grains & rice', 'Roti & breads', 'Dal & pulses', 'Vegetables', 'Fruits', 'Dairy', 'Eggs, meat & fish', 'Snacks & namkeen', 'Biscuits & bakery', 'Sweets & mithai', 'Beverages', 'Nuts & seeds', 'Oils & ghee', 'Sauces & pickles', 'Ready to eat', 'Other'];
+export const CATEGORIES = ['Grains & rice', 'Roti & breads', 'Dal & pulses', 'Vegetables', 'Fruits', 'Dairy', 'Eggs, meat & fish', 'Snacks & namkeen', 'Biscuits & bakery', 'Sweets & mithai', 'Beverages', 'Dry fruits & nuts', 'Oils & ghee', 'Sauces & pickles', 'Ready to eat', 'Other'];
 export const blankFood = (p: Partial<FoodInput> = {}): FoodInput => ({ name: '', measurementType: 'solid', preferredUnit: 'g', serving: {}, nutrition: {}, nutritionSource: 'user', verified: true, ...p });
 
 /** Which existing profiles would lose values if `next` were applied. */
