@@ -239,8 +239,21 @@ async history() {
     assert.ok(await page.getByRole('navigation', { name: 'Week overview' }).getByRole('button', { name: /no entries/ }).count() > 0); await btn('Previous week').click(); await see(page.locator('main'), 'Nothing logged'); await btn('Next week').click(); await see(meal('dinner'), 'Old dal'); await btn('Today').click(); await see(page.locator('h1'), 'Today');
   });
   await step('trends: gaps, average of logged days, click opens the day', async () => {
-    await nav('Trends'); await page.locator('.recharts-line-dot').first().waitFor(); assert.equal(await page.locator('.recharts-line-dot').count(), 2); await see(page.getByTestId('stat-Maximum'), '1,800'); await shot('trends-desktop');
+    await nav('Trends'); await btn('Calories').click(); await page.locator('.recharts-line-dot').first().waitFor(); assert.equal(await page.locator('.recharts-line-dot').count(), 2); await see(page.getByTestId('stat-Maximum'), '1,800'); await shot('trends-desktop');
     await btn('Last 30 days').click(); await see(page.locator('main'), '2 of 30 days logged'); await btn('Last 7 days').click(); await see(page.locator('main'), '2 of 7 days logged'); let b; for (let same = 0, i = 0; same < 3 && i < 50; i++) { const n = await page.locator('.recharts-line-dot').first().boundingBox({ timeout: 1000 }).catch(() => null); same = n && b && n.x === b.x ? same + 1 : 0; b = n; await page.waitForTimeout(60); } await page.mouse.move(b.x + 2, b.y + 2); await page.mouse.click(b.x + 4, b.y + 4); await see(meal('dinner'), 'Old dal');
+  });
+  await step('trends: deficit against the goal, today left out of the total', async () => {
+    await page.goto(`${URL_}#/diary?date=${await day(-2)}`); await btn('Quick Add', meal('dinner')).click(); await fill('Food name', 'Big feast'); await fill('Calories', '2600'); await toDiary(); await see(meal('dinner'), 'Big feast');
+    await nav('Trends'); assert.equal(await page.getByRole('group', { name: 'Trend' }).locator('[aria-pressed=true]').innerText(), 'Deficit'); await page.getByTestId('chart-total').locator('.recharts-line').waitFor(); await see(page.getByTestId('stat-Total'), '−400'); await see(page.getByTestId('stat-Average'), '−200'); await see(page.getByTestId('stat-Under goal'), '1'); await shot('trends-deficit'); await page.getByTestId('chart-total').scrollIntoViewIfNeeded(); await shot('trends-deficit-total');
+    await see(page.locator('main h2'), 'Cumulative Deficit per day'); assert.equal(await page.locator('main .recharts-surface').count(), 1); await page.getByTestId('chart-total').locator('circle').nth(1).hover(); await see(page.getByTestId('chart-total').locator('.recharts-tooltip-wrapper'), '−400 kcal'); await shot('total-hover');
+    await btn('Last 30 days').click(); await see(page.locator('main'), '2 finished days counted'); await shot('trends-deficit-30'); await page.setViewportSize({ width: 390, height: 844 }); await btn('Last 7 days').click(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot('trends-deficit-phone'); await page.setViewportSize({ width: 1360, height: 900 });
+    await btn('Show table').click(); await see(page.locator('main table'), '+200'); await see(page.locator('main table'), '−600'); await see(page.locator('main table'), 'In progress');
+  });
+  await step('trends: maintenance calories give the real deficit next to the plan', async () => {
+    await nav('Settings'); await page.getByLabel('Maintenance calories (optional)').fill('0'); await btn('Save goals').click(); await see(page.locator('main'), 'must be a number above zero'); await page.getByLabel('Maintenance calories (optional)').fill('2500'); await shot('settings-maintenance'); await btn('Save goals').click(); await see(page.locator('body'), 'Goals saved');
+    await nav('Trends'); await see(page.getByTestId('stat-Total'), '+600'); await see(page.getByTestId('stat-Average'), '+300'); await see(page.getByTestId('stat-Versus plan'), '−400'); await shot('maintenance'); await page.getByTestId('chart-total').scrollIntoViewIfNeeded(); await shot('maintenance-total');
+    await page.setViewportSize({ width: 390, height: 844 }); await shot('maintenance-phone'); await btn('Show table').click(); await see(page.locator('main table'), '−600'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot('maintenance-table-phone'); await page.setViewportSize({ width: 1360, height: 900 });
+    await btn('Show chart').click(); const c = page.getByTestId('chart-total'); await c.locator('circle').nth(1).hover(); await see(c.locator('.recharts-tooltip-wrapper'), '+600 kcal'); await page.mouse.down(); await page.mouse.up(); await see(meal('dinner'), 'Big feast');
   });
   await step('delete oldest days: exact range, only the diary', async () => {
     await page.goto(URL_ + '#/settings'); await page.getByLabel('Number of oldest days').fill('1'); await see(page.locator('main'), /1 diary entry will be deleted/); await btn('Delete…').click(); await btn('Delete entries', dlg()).click(); await closed(); await nav('Diary'); await see(meal('lunch'), 'Veg pulao'); await nav('Foods'); await see(page.locator('main li'), 'Marie biscuit');
@@ -264,19 +277,19 @@ async install() {
   });
   if (!WK) await step('works offline, including OCR and trends', async () => {
     await btn('Quick Add', meal('lunch')).waitFor(); await nav('Settings'); await btn('Download label reader').click(); await see(page.locator('body'), 'ready for offline use');
-    await see(page.locator('main'), 'Stored on this device.'); await ctx.setOffline(true); await page.reload(); await nav('Diary'); await see(meal('lunch'), 'Veg pulao – lunch'); await btn('Quick Add', meal('lunch')).click(); await fill('Food name', 'Offline roti'); await fill('Calories', '100'); await toDiary(); await nav('Trends'); await page.locator('.recharts-line-dot').first().waitFor();
+    await see(page.locator('main'), 'Stored on this device.'); await ctx.setOffline(true); await page.reload(); await nav('Diary'); await see(meal('lunch'), 'Veg pulao – lunch'); await btn('Quick Add', meal('lunch')).click(); await fill('Food name', 'Offline roti'); await fill('Calories', '100'); await toDiary(); await nav('Trends'); await btn('Calories').click(); await page.locator('.recharts-line-dot').first().waitFor();
     await nav('Settings'); await see(page.locator('main'), 'Stored on this device.'); await btn('Test label reader').click(); await see(page.locator('body'), 'ready for offline use'); await page.goto(URL_ + '#/scan'); await page.getByLabel('Barcode number').waitFor(); await page.getByLabel('Barcode number').fill(UNKNOWN); await btn('Look up').click().catch(() => {}); await see(page.locator('main'), /offline|noodles/i); await ctx.setOffline(false);
   });
   if (WK) await step('works offline with the server gone, including the label reader', async () => {
     await nav('Settings'); await btn('Download label reader').click(); await see(page.locator('main'), 'Stored on this device.');
-    server.close(); server.closeAllConnections(); await page.reload(); await nav('Diary'); await see(meal('lunch'), 'Veg pulao – lunch'); await nav('Trends'); await page.locator('.recharts-line-dot').first().waitFor();
+    server.close(); server.closeAllConnections(); await page.reload(); await nav('Diary'); await see(meal('lunch'), 'Veg pulao – lunch'); await nav('Trends'); await btn('Calories').click(); await page.locator('.recharts-line-dot').first().waitFor();
     await nav('Settings'); await see(page.locator('main'), 'Stored on this device.'); await btn('Test label reader').click(); await see(page.locator('body'), 'ready for offline use');
   });
 },
 async session() {
   await ctx.close(); ctx = await context(); await ctx.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('denied', 'SecurityError'); }; }); page = await ctx.newPage(); await page.goto(URL_);
   await step('warns, stays usable, exports', async () => {
-    await see(page.locator('main'), 'Session-only mode: your changes may be lost when you close or refresh this page.'); await btn('Quick Add', meal('lunch')).click(); await fill('Food name', 'Session idli'); await fill('Calories', '120'); await toDiary(); await see(meal('lunch'), 'Session idli'); await shot('session'); await newFood({ name: 'Rice', n: { 'Per 100 g': { Calories: '130' } } }); await nav('Recipes'); await nav('Trends'); await page.locator('.recharts-line-dot').first().waitFor();
+    await see(page.locator('main'), 'Session-only mode: your changes may be lost when you close or refresh this page.'); await btn('Quick Add', meal('lunch')).click(); await fill('Food name', 'Session idli'); await fill('Calories', '120'); await toDiary(); await see(meal('lunch'), 'Session idli'); await shot('session'); await newFood({ name: 'Rice', n: { 'Per 100 g': { Calories: '130' } } }); await nav('Recipes'); await nav('Trends'); await btn('Calories').click(); await page.locator('.recharts-line-dot').first().waitFor();
     const [d] = await Promise.all([page.waitForEvent('download'), btn('Export now').click()]); const f = join(tmp, 's.json'); await d.saveAs(f); assert.equal(JSON.parse(readFileSync(f)).diaryEntries[0].name, 'Session idli');
     await nav('Settings'); await see(page.getByTestId('storage-status'), 'Session only');
   });
@@ -373,6 +386,12 @@ async iphone() {
     await page.goto(`${URL_}#/diary`); await btn('Quick Add', meal('lunch')).click(); const g = dlg().getByRole('group', { name: 'Meal' });
     assert.equal(await g.getByRole('button').count(), 4); assert.equal(await g.locator('[aria-pressed=true]').innerText(), 'Lunch'); await fill('Food name', 'Moved roti'); await fill('Calories', '100'); await g.getByRole('button', { name: 'Breakfast' }).click(); await shot('meal-buttons'); await toDiary(); await see(meal('breakfast'), 'Moved roti');
     await page.goto(`${URL_}#/foods`); await btn('Scan').click(); await dlg().getByRole('button', { name: 'Nutrition label' }).waitFor(); await shot('scan-choice'); await page.keyboard.press('Escape'); await closed(); await page.goto(`${URL_}#/diary`);
+  });
+  await step('trends: a tap on the cumulative deficit shows that day without leaving', async () => {
+    await page.goto(`${URL_}#/trends`); await see(page.locator('main'), 'Starts tomorrow');
+    await page.goto(`${URL_}#/diary?date=${await day(-2)}`); await btn('Quick Add', meal('dinner')).click(); await fill('Food name', 'Tap khichdi'); await fill('Calories', '1700'); await toDiary(); await see(meal('dinner'), 'Tap khichdi');
+    await page.goto(`${URL_}#/trends`); const c = page.getByTestId('chart-total'); await c.locator('circle').first().tap(); await see(c.locator('.recharts-tooltip-wrapper'), '+300 kcal'); assert.match(page.url(), /#\/trends/); await shot('deficit-tap');
+    await btn('Show table').click(); await page.locator('main table button').nth(2).click(); await see(meal('dinner'), 'Tap khichdi'); await page.goto(`${URL_}#/diary`);
   });
   await step('bottom navigation, scan shortcut, no sideways scrolling on any screen', async () => {
     await btn('Quick Add', meal('breakfast')).click(); await fill('Food name', 'Poha with peanuts, coriander and lemon'); await fill('Calories', '250'); await fill('Protein', '6'); await fill('Carbohydrates', '42'); await fill('Total fat', '7'); await shot('quick-iphone'); await toDiary(); await shot('diary-iphone'); assert.ok(await page.getByRole('link', { name: 'Scan barcode' }).locator('visible=true').isVisible());

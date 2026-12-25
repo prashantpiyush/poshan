@@ -136,6 +136,8 @@ export type RecipeWithIngredients = Recipe & { ingredients: RecipeIngredient[] }
 export interface Settings {
   id: 'settings';
   goals: Nutrients;
+  /** Calories a day that keep the weight steady. Missing: the deficit is measured against the calorie goal. */
+  maintenanceCalories?: number;
   backupReminderDays: number; // 0 = off
   lastFullExportAt?: string;
   updatedAt: string;

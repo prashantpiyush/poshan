@@ -112,7 +112,7 @@ A release should still pass all of these. Items marked (device) need a real phon
 - Quick Add without creating a food; rename the entry and edit its nutrients and quantity.
 - Food edits do not change history; entry edits do not change foods.
 - Create both kinds of recipe, with correct per-100 g values, and log servings of them.
-- Daily totals, the seven-day strip, missing days, and 7 and 30 day trends.
+- Daily totals, the seven-day strip, missing days, 7 and 30 day trends, and the cumulative deficit with and without maintenance calories.
 - Open and edit any past date.
 - Export everything and import it into another installation.
 - Update the app without losing data; use it offline.

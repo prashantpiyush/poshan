@@ -113,6 +113,7 @@ export function parseBackup(text: string): ParseResult {
   const s = isObj(raw.settings) ? raw.settings : {};
   const settings: Partial<Settings> = {
     ...(isObj(s.goals) && { goals: cleanNutrients(s.goals) }),
+    ...(typeof s.maintenanceCalories === 'number' && Number.isFinite(s.maintenanceCalories) && s.maintenanceCalories > 0 && { maintenanceCalories: s.maintenanceCalories }),
     ...(typeof s.backupReminderDays === 'number' && s.backupReminderDays >= 0 && { backupReminderDays: s.backupReminderDays }),
   };
   return { ok: true, duplicates, invalid, problems, data: { app: 'Poshan', description: 'Indian Food Diary', backupVersion: raw.backupVersion, scope, exportedAt: iso(raw.exportedAt), foods, diaryEntries, recipes, recipeIngredients, settings } };
@@ -188,7 +189,7 @@ export async function restoreBackup(b: BackupFile): Promise<ImportSummary> {
       await db.food_diary.bulkPut(b.diaryEntries);
       await db.recipes.bulkPut(b.recipes);
       await db.recipe_ingredients.bulkPut(b.recipeIngredients);
-      await db.user_settings.put({ ...((await db.user_settings.get('settings')) ?? DEFAULT_SETTINGS), ...b.settings, updatedAt: at });
+      await db.user_settings.put({ ...((await db.user_settings.get('settings')) ?? DEFAULT_SETTINGS), maintenanceCalories: undefined, ...b.settings, updatedAt: at });
     }
     const counts = countsOf(b), was = countsOf(before);
     await db.data_backup_history.put({ id: newId(), type: 'import', at, counts });

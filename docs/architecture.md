@@ -61,7 +61,7 @@ Seven tables, defined in `src/db/db.ts`:
 | `food_diary` | Entries with complete snapshots |
 | `recipes` | Method (`ingredients` or `manual`), cooked weight, servings, typed totals |
 | `recipe_ingredients` | Ingredients with their own nutrition snapshots |
-| `user_settings` | One row: goals, reminder interval, last full export |
+| `user_settings` | One row: goals, optional maintenance calories, reminder interval, last full export |
 | `data_backup_history` | Exports, imports, and the safety copy made before a restore |
 
 IDs are UUIDs and every record has timestamps. In code, a food is normally handled as `FoodWithNutrition`, which joins its nutrient rows into `nutrition`.

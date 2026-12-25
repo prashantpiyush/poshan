@@ -113,6 +113,10 @@ The format is versioned JSON: `app` (`Poshan`; older files say `IndianFoodDiary`
 
 One point per calendar day for the last 7 or 30 days. Days without entries are gaps, not zeros, and averages count only days with data. Clicking a day opens it. A table view shows the same numbers.
 
+**Deficit** is the first view. Its one chart, "Cumulative Deficit per day", adds up maintenance calories from Settings minus the calories eaten. 0 is always the middle: above it, in green, is a real deficit; below it, in red, more was eaten. Without maintenance calories the calorie goal is the baseline instead, and 0 only means the plan was followed. When both are set, "Versus plan" compares the total with the deficit the goal asks for. Calories burned are not measured.
+
+`src/lib/deficit.ts` adds up finished days only. Days without calories are skipped, and today joins the total tomorrow. Goals and maintenance have no history, so every day is compared with the current values. The table also lists each day's own deficit. With a mouse, hovering shows a day's total and a click opens the day; on a touch screen a tap shows the total, and days open from the table.
+
 ## Deleting the oldest days
 
 `oldestDaysRange` counts N **calendar days forward from the first logged day**, capped at today or the last logged day, whichever is later. The exact range and number of entries are shown, then confirmed. Only diary entries are deleted. Example: a diary that began on 24 November 2026, with 30 days, gives 24 November – 23 December 2026.

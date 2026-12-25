@@ -52,7 +52,7 @@ describe('backup', () => {
     await repo.addEntry(entry('2026-12-23', { foodId: id }));
     await repo.saveRecipe({ name: 'Pulao', method: 'manual', finishedWeightG: 800, preferredUnit: 'g', manualTotals: { calories: 1200 } }, [
       { id: 'i1', name: 'Rice', quantity: 200, unit: 'g', serving: {}, profiles: {}, measurementType: 'solid', consumed: { calories: 700 }, snapshotAt: '' }]);
-    await repo.updateSettings({ goals: { calories: 1800 } });
+    await repo.updateSettings({ goals: { calories: 1800 }, maintenanceCalories: 2300 });
     return (await createBackup('full')).json;
   };
   it('round-trips into another installation', async () => {
@@ -61,6 +61,7 @@ describe('backup', () => {
     const again = JSON.parse((await createBackup('full')).json) as BackupFile, orig = JSON.parse(json) as BackupFile;
     for (const k of ['foods', 'diaryEntries', 'recipes', 'recipeIngredients'] as const) expect(again[k]).toEqual(orig[k]);
     expect(again.settings.goals).toEqual({ calories: 1800 });
+    expect(again.settings.maintenanceCalories).toBe(2300);
   });
   it('keeps remembered and edited dishes apart, and does not carry built-in ones', async () => {
     const kept = await repo.saveFood({ ...food('Schezwan noodles'), nutritionSource: 'estimate', verified: false }), mine = await repo.saveFood(food('Irani chai'), 'common:irani-chai');

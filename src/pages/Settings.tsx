@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { countBetween, deleteBetween, diaryBounds, getSettings, updateSettings } from '../db/repo';
 import { getStorage, requestPersistence, storageInfo, useStorage } from '../db/storage';
 import { fmtDate, oldestDaysRange } from '../lib/date';
+import { numStr, parseNum } from '../lib/format';
 import { go } from '../lib/route';
 import { ocrStoredOffline, prepareOcrOffline } from '../lib/scanner';
 import { NUTRIENTS, NUTRIENT_KEYS, type Settings as S } from '../lib/types';
@@ -23,12 +24,13 @@ export function Settings() {
   );
 }
 function Goals({ s }: { s: S }) {
-  const { toast } = useUI(), [v, setV] = useState(() => nutrientText(s.goals)), [error, setError] = useState<string>();
-  const save = async () => { const { value, bad } = readNutrientText(v); if (bad.length) return setError(`${NUTRIENTS[bad[0]].label} is not a valid number.`); for (const k of NUTRIENT_KEYS) if (value[k] === 0 && !NUTRIENTS[k].limit) return setError(`${NUTRIENTS[k].label} must be above zero, or empty for no goal.`); try { await updateSettings({ goals: value }); toast('Goals saved'); } catch (e) { setError(errorText(e)); } };
+  const { toast } = useUI(), [v, setV] = useState(() => nutrientText(s.goals)), [upkeep, setUpkeep] = useState(numStr(s.maintenanceCalories)), [error, setError] = useState<string>();
+  const save = async () => { const { value, bad } = readNutrientText(v); if (bad.length) return setError(`${NUTRIENTS[bad[0]].label} is not a valid number.`); for (const k of NUTRIENT_KEYS) if (value[k] === 0 && !NUTRIENTS[k].limit) return setError(`${NUTRIENTS[k].label} must be above zero, or empty for no goal.`); const maintenanceCalories = parseNum(upkeep); if (maintenanceCalories !== undefined && !(maintenanceCalories > 0)) return setError('Maintenance calories must be a number above zero, or empty.'); try { await updateSettings({ goals: value, maintenanceCalories }); toast('Goals saved'); } catch (e) { setError(errorText(e)); } };
   return (
     <form className="card space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <div><h2 className="text-lg font-semibold">Daily goals</h2><p className="text-sm text-muted">The starting values are general adult figures, not medical advice. Sugar, saturated and trans fat and sodium are upper limits. Leave a goal empty to hide its progress bar.</p></div>
       <NutrientInputs expanded value={v} onChange={(x) => { setV(x); setError(undefined); }} />
+      <div className="border-t border-line pt-4"><NumField label="Maintenance calories (optional)" value={upkeep} onChange={(x) => { setUpkeep(x); setError(undefined); }} placeholder="e.g. 2300" /><p className="mt-1.5 text-sm text-muted">What you would eat in a day to keep your weight steady. An online TDEE calculator gives an estimate. Trends uses it to show your real deficit next to your plan.</p></div>
       {error && <Note tone="error">{error}</Note>}
       <Button type="submit" variant="primary" className="w-full">Save goals</Button>
     </form>
